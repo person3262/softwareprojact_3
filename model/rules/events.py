@@ -1,24 +1,155 @@
 """
 model/rules/events.py  —  [팀원 담당] 행운·불행 이벤트 (규칙 문서: 이벤트)
 """
+from common.constants import STAGES
+from model.rules.scale import value as scale_value
+
+STAT_KEYS = ("지력", "체력", "센스")
+
+
+def _stage_name(player) -> str:
+    """수치 계산에 쓸 인생 단계 이름. 의대생(수험생)은 청년기 수치를 쓴다."""
+    if getattr(player, "job_state", "none") == "student":
+        return "청년기"
+    idx = max(0, min(len(STAGES) - 1, int(player.player_age)))
+    return STAGES[idx]
 
 
 def pick_event(events: list, player, kind: str, rng):
     """그 사람의 단계에 맞는 이벤트를 하나 뽑는다.
     유아기·청년기·노년기: 그 단계 표 / 성년기·중년기: 내 직업 3개 + 공통 3개 /
     의대생: 청년기 이벤트 + 수험생 이벤트 (청년기 수치)"""
-    raise NotImplementedError("TODO(팀원)")
+    items = events.get("events", events) if isinstance(events, dict) else events
+    same_kind = [e for e in items if e.get("kind", e.get("type")) == kind]
+
+    is_student = getattr(player, "job_state", "none") == "student"
+    stage_idx = max(0, min(len(STAGES) - 1, int(player.player_age)))
+    stage = STAGES[stage_idx]
+    job_id = (player.player_job or {}).get("id")
+    job_name = (player.player_job or {}).get("name")
+
+    pool = []
+    for e in same_kind:
+        e_stage = e.get("stage")
+        e_stages = e.get("stages") or ([e_stage] if e_stage else [])
+        e_job = e.get("job")
+
+        if is_student:
+            if "청년기" in e_stages or "수험생" in e_stages or e_job in ("student", "의대생"):
+                pool.append(e)
+        elif stage in ("유아기", "청년기", "노년기"):
+            if stage in e_stages and not e_job:
+                pool.append(e)
+        else:
+            # 성년기·중년기: 내 직업 + 공통
+            stage_ok = (not e_stages) or (stage in e_stages) or ("성년기·중년기" in e_stages) or ("성인" in e_stages)
+            job_ok = (e_job in (None, "", "common", "공통")) or (e_job in (job_id, job_name))
+            if stage_ok and job_ok:
+                pool.append(e)
+
+    candidates = pool if pool else same_kind
+    return rng.choice(candidates)
 
 
 def reduce_damage(base: int, stat_value: int, athlete: bool = False, insurance: bool = False) -> int:
     """불행 피해 감소. base는 음수(피해).
     실제 피해 = 기본 피해 × (200 − 능력치) ÷ 200 → 운동부 ×80÷100 → 보험 ×50÷100 (모두 정수 나눗셈)
     예) reduce_damage(-50, 34) → -41"""
-    raise NotImplementedError("TODO(팀원)")
+    if base >= 0:
+        return int(base)
+
+    mag = abs(int(base))
+    stat = max(0, min(100, int(stat_value)))
+    mag = (mag * (200 - stat)) // 200
+    if athlete:
+        mag = (mag * 80) // 100
+    if insurance:
+        mag = (mag * 50) // 100
+    return -mag
+
+
+def _resolve_amount(scale: dict, stage: str, key: str, raw) -> int:
+    if raw is None:
+        return 0
+    if isinstance(raw, (int, float)):
+        return int(raw)
+    return scale_value(scale, stage, key, str(raw))
 
 
 def apply_event(player, event: dict, scale: dict, multiplier: int = 1) -> dict:
     """이벤트를 적용하고 화면용 dict를 돌려준다.
     불행이면 base_money/base_happiness(줄기 전), reduce_stat, reduce_value, reduce_percent도 넣는다
     → 화면에 '행복 -50 → -41, 체력 34 덕분에 18% 덜 아팠어요'가 나온다."""
-    raise NotImplementedError("TODO(팀원)")
+    scale_table = scale.get("scale", scale) if isinstance(scale, dict) else scale
+    stage = _stage_name(player)
+    kind = event.get("kind", event.get("type", "luck"))
+    mult = int(multiplier)
+
+    base_money = _resolve_amount(scale_table, stage, "money", event.get("money")) * mult
+    base_happiness = _resolve_amount(scale_table, stage, "happiness", event.get("happiness")) * mult
+
+    raw_stats = {}
+    for s in STAT_KEYS:
+        val = event.get(s)
+        if val is None and isinstance(event.get("stats"), dict):
+            val = event["stats"].get(s)
+        if val is not None:
+            raw_stats[s] = _resolve_amount(scale_table, stage, s, val) * mult
+
+    money_delta = base_money
+    happy_delta = base_happiness
+    reduce_stat = None
+    reduce_value = 0
+    reduce_percent = 0
+
+    if kind == "badluck":
+        reduce_stat = event.get("reduce_stat") or event.get("stat") or "체력"
+        reduce_value = int(player.player_stats.get(reduce_stat, 0))
+        athlete = (player.player_character or {}).get("name") == "운동부"
+        use_insurance = bool(getattr(player, "insurance", False))
+
+        has_damage = (base_money < 0) or (base_happiness < 0)
+        if base_money < 0:
+            money_delta = reduce_damage(base_money, reduce_value, athlete=athlete, insurance=use_insurance)
+        if base_happiness < 0:
+            happy_delta = reduce_damage(base_happiness, reduce_value, athlete=athlete, insurance=use_insurance)
+        if has_damage and use_insurance:
+            player.insurance = False
+
+        # 화면 표시용 감소율(%) 계산
+        ref_base = abs(base_money) if base_money < 0 else abs(base_happiness)
+        ref_actual = abs(money_delta) if base_money < 0 else abs(happy_delta)
+        if ref_base > 0:
+            reduce_percent = ((ref_base - ref_actual) * 100) // ref_base
+
+    actual_money = player.add_money(money_delta) if money_delta else 0
+    actual_happiness = player.add_happiness(happy_delta) if happy_delta else 0
+    actual_stats = {}
+    for s, amt in raw_stats.items():
+        if amt:
+            actual_stats[s] = player.add_stat(s, amt)
+
+    # 특수 효과 (쉬는 턴 등)
+    skip = int(event.get("skip_turns", 0))
+    if skip > 0:
+        player.skip_turns += skip
+
+    result = {
+        "kind": kind,
+        "name": event.get("name", ""),
+        "description": event.get("description", ""),
+        "money": actual_money,
+        "happiness": actual_happiness,
+        "stats": actual_stats,
+    }
+    if skip > 0:
+        result["skip_turns"] = skip
+
+    if kind == "badluck":
+        result["base_money"] = base_money
+        result["base_happiness"] = base_happiness
+        result["reduce_stat"] = reduce_stat
+        result["reduce_value"] = reduce_value
+        result["reduce_percent"] = reduce_percent
+
+    return result

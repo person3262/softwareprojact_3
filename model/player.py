@@ -4,7 +4,7 @@ model/player.py  —  [팀원 담당] 플레이어 한 명의 상태
 ⚠ 속성 이름은 팀장의 common/adapter.py(PLAYER_FIELDS)와 약속한 이름이다.
   이름을 바꾸면 PLAYER_FIELDS 표에도 같은 이름을 넣어야 화면에 보인다.
 """
-from common.constants import total_score
+from common.constants import STAT_MAX, STAT_MIN, total_score
 
 
 class Player:
@@ -47,14 +47,29 @@ class Player:
         """총점 = 돈 + 행복 × 10"""
         return total_score(self.player_money, self.player_happiness)
 
+    def _char_name(self) -> str:
+        return (self.player_character or {}).get("name", "")
+
     def add_money(self, amount: int) -> int:
         """돈을 더한다 (음수면 뺀다). 0 아래로 내려가도 그대로 둔다 (빚). 실제로 더한 값을 돌려준다."""
-        raise NotImplementedError("TODO(팀원): 규칙 문서 '예외 처리' — 자금이 0 미만이면 빚으로 기록")
+        delta = int(amount)
+        self.player_money += delta
+        return delta
 
     def add_happiness(self, amount: int) -> int:
         """행복을 더한다. 감성러는 오를 때만 ×1.1 (정수 나눗셈). 실제로 더한 값을 돌려준다."""
-        raise NotImplementedError("TODO(팀원): 규칙 문서 '준비'·'이벤트 › 특성과 지속 효과'")
+        delta = int(amount)
+        if delta > 0 and self._char_name() == "감성러":
+            delta = (delta * 11) // 10
+        self.player_happiness += delta
+        return delta
 
     def add_stat(self, name: str, amount: int) -> int:
         """능력치를 더하고 0~100으로 보정한다. 범생이는 지력이 오를 때 ×1.5. 실제로 바뀐 값을 돌려준다."""
-        raise NotImplementedError("TODO(팀원): 규칙 문서 '준비', '예외 처리'(0~100 보정)")
+        delta = int(amount)
+        if delta > 0 and name == "지력" and self._char_name() == "범생이":
+            delta = (delta * 3) // 2
+        old = self.player_stats.get(name, 0)
+        new = max(STAT_MIN, min(STAT_MAX, old + delta))
+        self.player_stats[name] = new
+        return new - old
