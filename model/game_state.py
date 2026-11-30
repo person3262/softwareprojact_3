@@ -1,9 +1,5 @@
 """
 model/game_state.py  —  [팀원 담당] 게임 한 판의 상태 = Controller가 부르는 Model 창구
-
-Controller는 이 객체의 함수만 부르고, 규칙 계산은 rules/ 의 함수에 맡긴다.
-함수 이름은 dev_stub/fake_model.py(FakeGame)와 비슷하게 맞춰 두었다 → 대역과 바꿔 끼우기 쉽다.
-돌려주는 '이벤트 dict'는 그대로 window.show_event(event)에 넘긴다. (역할 분담 문서 › 함수 약속)
 """
 import random
 
@@ -23,6 +19,7 @@ from model.rules import (
     income as income_rules,
     invest as invest_rules,
     jobs as job_rules,
+    scale as scale_rules,
     score as score_rules,
     shop as shop_rules,
 )
@@ -67,13 +64,14 @@ class GameState:
                 )
             )
 
-        # 보드 · 주사위 · 기본 회사
-        board_kinds = _list_from(self.data["board"], "board")
-        self.board = Board(board_kinds)
+        # 보드 · 주사위 · 회사 · 업종
+        self.board_kinds = _list_from(self.data["board"], "board")
+        self.board = Board(self.board_kinds)
         self.dice = Dice(self.rng)
         self.turn_index = 0
         self.round = 1
 
+        self.businesses = _list_from(self.data["business"], "businesses")
         self.companies = [
             Company(c["id"], c["name"], c["type"], c["ratios_x10"])
             for c in _list_from(self.data["companies"], "companies")
@@ -82,22 +80,43 @@ class GameState:
         # 사업가 유행
         trend_rounds = int(self.settings.get("trend_rounds", biz_rules.TREND_ROUNDS))
         self.trend_manager = biz_rules.Trend(self.data["business"], rng=self.rng, rounds=trend_rounds)
-        self.trend_headline = self.trend_manager.start()
+        self.opening_news = self.trend_manager.start()
         self.trend = self.trend_manager.current
         self.trend_rounds_left = self.trend_manager.rounds_left
 
-        # 판 전체에서 중복 방지용 상태 (국가고시 문제, 예술가 작품 제목)
+        # 황금열쇠 덱 및 중복 방지 상태
+        self.golden_deck = key_rules.build_deck(self.data["golden_keys"], self.rng)
         self.used_exam_ids = set()
         self.used_art_titles = set()
+        self._last_gigs = []
+
+    # ── 도우미 ───────────────────────────────────────────────
+    def trend_label(self) -> str:
+        return self.trend_manager.label()
+
+    def job_id(self, player):
+        return (player.player_job or {}).get("id")
+
+    def business_id(self, player):
+        return (player.shop_type or {}).get("id")
+
+    def card(self, player, card_id: str):
+        for item in getattr(player, "items", []):
+            if item.get("id") == card_id:
+                return item
+        return None
+
+    def take_card(self, player, card_id: str) -> bool:
+        return key_rules.take(player, card_id)
 
     # ── 차례 (규칙 문서: 한 턴의 순서) ─────────────────────────
     def current_player(self):
         return self.players[self.turn_index]
 
     def start_turn(self, player) -> None:
-        """자기 턴 시작 처리 (성년기부터 센 턴 수 +1 등)"""
-        if player.stage >= 2 and not player.finished:
-            player.adult_turns = getattr(player, "adult_turns", 0) + 1
+        """자기 턴 시작 처리 (성년기부터 센 턴 수 +1)"""
+        if player.player_age >= 2 and not player.finished:
+            player.adult_turns += 1
 
     def roll_dice(self) -> tuple:
         return self.dice.roll()
@@ -111,20 +130,19 @@ class GameState:
         return len(STAGES) - 1
 
     def move(self, player, steps: int) -> dict:
-        """말을 옮기고 {"from", "steps", "passed_start", "old_stage", "new_stage"}를 돌려준다.
-        출발 칸을 지나면 바퀴 수 +1, 단계 상승, 노년기를 마치면 player.finished = True"""
-        old_pos = player.position
-        old_stage = player.stage
+        """말을 옮기고 {"from", "to", "steps", "passed_start", "old_stage", "new_stage"}를 돌려준다."""
+        old_pos = player.player_position
+        old_stage = player.player_age
         new_pos, passed_start = self.board.move(old_pos, steps)
-        player.position = new_pos
+        player.player_position = new_pos
 
         if passed_start:
-            player.lap += 1
-            if player.lap >= self.total_laps:
-                player.stage = len(STAGES) - 1
+            player.player_lap += 1
+            if player.player_lap >= self.total_laps:
+                player.player_age = len(STAGES) - 1
                 player.finished = True
             else:
-                player.stage = self._stage_for_lap(player.lap)
+                player.player_age = self._stage_for_lap(player.player_lap)
 
         return {
             "from": old_pos,
@@ -132,7 +150,7 @@ class GameState:
             "steps": steps,
             "passed_start": passed_start,
             "old_stage": old_stage,
-            "new_stage": player.stage,
+            "new_stage": player.player_age,
         }
 
     def next_turn(self) -> list:
@@ -162,28 +180,52 @@ class GameState:
         return all(p.finished for p in self.players)
 
     # ── 칸 효과 ──────────────────────────────────────────────
-    def land(self, player) -> dict:
-        """지금 칸의 효과 (board.tile_at(...).on_land). 상점·카드 사용처럼 물어볼 것이 있으면
-        Controller가 먼저 묻고 아래 함수들을 부른다."""
-        tile = self.board.tile_at(player.position)
-        return tile.on_land(player, self)
-
     def draw_event(self, player, kind: str) -> dict:
-        """행운/불행 이벤트를 하나 뽑는다 (아직 적용 전). rules/events.py"""
-        return event_rules.draw_event(
-            player, kind, self.data["events"], self.data["scale"], rng=self.rng
-        )
+        return event_rules.pick_event(self.data["events"], player, kind, self.rng)
+
+    def preview(self, player, event: dict) -> dict:
+        """불운→행운 변경권 사용 여부를 묻기 전에, 플레이어 상태를 바꾸지 않고 예상 결과를 계산한다."""
+        scale = self.data["scale"]
+        stage = "청년기" if player.job_state == "student" else STAGES[max(0, min(len(STAGES) - 1, player.player_age))]
+
+        def resolve(key, raw):
+            if raw is None:
+                return 0
+            return int(raw) if isinstance(raw, (int, float)) else scale_rules.value(scale, stage, key, str(raw))
+
+        base_m = resolve("money", event.get("money"))
+        base_h = resolve("happiness", event.get("happiness"))
+        r_stat = event.get("reduce_stat") or event.get("stat") or "체력"
+        r_val = int(player.player_stats.get(r_stat, 0))
+        athlete = (player.player_character or {}).get("name") == "운동부"
+        ins = bool(player.insurance)
+
+        money = event_rules.reduce_damage(base_m, r_val, athlete=athlete, insurance=ins) if base_m < 0 else base_m
+        happy = event_rules.reduce_damage(base_h, r_val, athlete=athlete, insurance=ins) if base_h < 0 else base_h
+        ref_base = abs(base_m) if base_m < 0 else abs(base_h)
+        ref_act = abs(money) if base_m < 0 else abs(happy)
+        pct = ((ref_base - ref_act) * 100) // ref_base if ref_base > 0 else 0
+
+        return {
+            "kind": event.get("kind", event.get("type", "badluck")),
+            "name": event.get("name", ""),
+            "description": event.get("description", ""),
+            "money": money,
+            "happiness": happy,
+            "base_money": base_m,
+            "base_happiness": base_h,
+            "reduce_stat": r_stat,
+            "reduce_value": r_val,
+            "reduce_percent": pct,
+        }
 
     def apply_event(self, player, event: dict, multiplier: int = 1) -> dict:
-        """이벤트를 적용하고 화면용 이벤트 dict를 돌려준다 (불행이면 base_money, reduce_percent 등 포함)"""
-        return event_rules.apply_event(
-            player, event, self.data["scale"], multiplier=multiplier, rng=self.rng
-        )
+        return event_rules.apply_event(player, event, self.data["scale"], multiplier=multiplier)
 
     def draw_golden_key(self, player) -> dict:
-        return key_rules.draw_card(
-            player, self.data["golden_keys"], self.data["scale"], self.dice, rng=self.rng
-        )
+        if not self.golden_deck:
+            self.golden_deck = key_rules.build_deck(self.data["golden_keys"], self.rng)
+        return key_rules.draw(player, self.golden_deck, self.data["scale"], self.rng)
 
     def shop_items(self, player) -> list:
         return shop_rules.items_for(player, self.data["shop"], self.data["scale"])
@@ -193,69 +235,160 @@ class GameState:
 
     # ── 직업과 고유 장치 ─────────────────────────────────────
     def jobs_for(self, player) -> list:
-        """직업 목록 (평범이는 조건 -10을 적용해서). Input/NPC ask_job에 그대로 넘긴다."""
         exam_available = self.data.get("exam_doctor") is not None
         return job_rules.jobs_for(player, self.data["jobs"], exam_available=exam_available)
 
     def set_job(self, player, job_id: str) -> dict:
-        return job_rules.set_job(player, job_id, self.data["jobs"])
+        jobs = self.jobs_for(player)
+        job = next((j for j in jobs if j.get("id") == job_id), jobs[0])
+        return job_rules.become(player, job)
+
+    def set_business(self, player, business_id: str, cost: int = 0) -> None:
+        biz = next((b for b in self.businesses if b["id"] == business_id), self.businesses[0])
+        player.shop_type = dict(biz)
+        if cost:
+            player.add_money(-int(cost))
 
     def exam_question(self, player) -> dict:
-        return exam_rules.draw_question(
-            player, self.data["exam_doctor"], self.used_exam_ids, rng=self.rng
+        return exam_rules.next_question(
+            self.data["exam_doctor"], player.exam_level, self.used_exam_ids, self.rng
         )
 
     def exam_time_limit(self, player) -> int:
-        return exam_rules.time_limit(player)
+        return exam_rules.time_limit(player.player_stats.get("지력", 0), player.lecture_pass)
 
     def grade_exam(self, player, question: dict, answer) -> dict:
-        """answer: 1~4 또는 None(시간 초과). 반환 이벤트 dict에 "passed": True/False"""
-        return exam_rules.grade(player, question, answer)
+        return exam_rules.grade(player, question, answer, scale=self.data["scale"])
 
-    def business_result(self, player, dice_sum: int) -> dict:
-        biz_list = _list_from(self.data["business"], "businesses")
-        biz = next((b for b in biz_list if b["id"] == player.business), biz_list[0])
-        use_trend = player.stage < 4  # 노년기 연금은 유행 보정 없음
-        return biz_rules.performance(biz, dice_sum, trend_id=self.trend, use_trend=use_trend)
+    def retry_exam(self, player) -> bool:
+        return exam_rules.retry(player)
+
+    def give_up_exam(self, player) -> None:
+        player.job_state = "none"
+        player.player_job = None
 
     def gig_cards(self) -> list:
-        return gig_rules.draw_cards(self.data["gigs"], rng=self.rng)
+        self._last_gigs = gig_rules.draw_three(self.data["gigs"], self.rng)
+        return self._last_gigs
 
-    def settle_gig(self, player) -> dict:
-        return gig_rules.settle(player, self.dice)
+    def take_gig(self, player, gig_id) -> None:
+        if gig_id is None or gig_id == "rest":
+            player.gig = "rest"
+            return
+        pool = self._last_gigs or _list_from(self.data["gigs"], "gigs")
+        chosen = next((g for g in pool if g.get("id") == gig_id), None)
+        player.gig = dict(chosen) if chosen else "rest"
+
+    def settle_gig(self, player):
+        return gig_rules.settle(player, self.roll_dice())
 
     def make_artwork(self, player) -> dict:
-        return art_rules.create_artwork(
-            player, self.data["art"], self.dice, self.used_art_titles, rng=self.rng
-        )
+        return art_rules.make_artwork(player, self.data["art"], self.used_art_titles, self.rng)
 
     def place_artwork(self, player, artwork: dict, sell_id) -> dict:
-        return art_rules.place_artwork(player, artwork, sell_id)
+        """작품을 작업실에 보관하거나(sell_id=None), 새 작품/기존 작품 중 하나를 판매한다."""
+        if sell_id is None:
+            player.artworks.append(artwork)
+            return {
+                "kind": "artwork",
+                "name": f"작품 완성: {artwork['title']} ({artwork['grade']})",
+                "description": f"작업실에 보관했습니다. (예상 판매가 {artwork['price']:,}만원)",
+                "money": 0,
+                "happiness": 0,
+            }
+
+        if sell_id == artwork["id"]:
+            earned = player.add_money(int(artwork["price"]))
+            return {
+                "kind": "artwork",
+                "name": f"작품 판매: {artwork['title']} ({artwork['grade']})",
+                "description": f"새 작품을 바로 판매해 {earned:,}만원을 벌었습니다.",
+                "money": earned,
+                "happiness": 0,
+            }
+
+        for idx, existing in enumerate(player.artworks):
+            if existing["id"] == sell_id:
+                sold = player.artworks.pop(idx)
+                player.artworks.append(artwork)
+                earned = player.add_money(int(sold["price"]))
+                return {
+                    "kind": "artwork",
+                    "name": f"작품 교체·판매: {sold['title']}",
+                    "description": f"기존 작품을 {earned:,}만원에 팔고 '{artwork['title']}'({artwork['grade']})을 보관했습니다.",
+                    "money": earned,
+                    "happiness": 0,
+                }
+
+        player.artworks.append(artwork)
+        return {
+            "kind": "artwork",
+            "name": f"작품 완성: {artwork['title']} ({artwork['grade']})",
+            "description": "작업실에 보관했습니다.",
+            "money": 0,
+            "happiness": 0,
+        }
+
+    def retrospective(self, player) -> dict:
+        return art_rules.retrospective(player)
 
     # ── 수입·투자 ───────────────────────────────────────────
     def apply_income(self, player, steps: int, dice_sum: int) -> dict:
         """{"money", "happiness", "event"(사업가 실적 카드 또는 None)}"""
-        return income_rules.apply_income(
-            player, steps, dice_sum, self.data["business"], trend_id=self.trend
-        )
+        # 노년기: 연금
+        if player.player_age >= 4:
+            money, happy = income_rules.pension(player, steps, dice_sum=dice_sum)
+            actual_m = player.add_money(money) if money else 0
+            actual_h = player.add_happiness(happy) if happy else 0
+            return {"money": actual_m, "happiness": actual_h, "event": None}
+
+        # 사업가 실적 (성년기·중년기)
+        if player.job_state == "employed" and self.job_id(player) == "business":
+            biz = player.shop_type or self.businesses[0]
+            perf = biz_rules.performance(biz, dice_sum, trend_id=self.trend, use_trend=True)
+            perf_m = player.add_money(perf["money"]) if perf["money"] else 0
+            perf_h = player.add_happiness(perf["happiness"]) if perf["happiness"] else 0
+
+            extra_m, extra_h = income_rules.turn_income(player, steps)
+            m2 = player.add_money(extra_m) if extra_m else 0
+            h2 = player.add_happiness(extra_h) if extra_h else 0
+
+            event = dict(perf, money=perf_m, happiness=perf_h)
+            return {"money": perf_m + m2, "happiness": perf_h + h2, "event": event}
+
+        # 일반 직업 / 무직 / 의대생
+        money, happy = income_rules.turn_income(player, steps)
+        actual_m = player.add_money(money) if money else 0
+        actual_h = player.add_happiness(happy) if happy else 0
+        return {"money": actual_m, "happiness": actual_h, "event": None}
 
     def invest_ready(self, player) -> bool:
-        interval = int(self.settings.get("invest_interval", 5))
-        return invest_rules.is_ready(player, interval=interval)
+        return invest_rules.is_invest_turn(player)
 
     def invest(self, player, company_id: str, amount: int) -> dict:
         company = next(c for c in self.companies if c.id == company_id)
-        turns = int(self.settings.get("invest_turns", 5))
-        return invest_rules.invest(player, company, amount, turns_left=turns)
+        return invest_rules.invest(player, company, amount)
 
     def settle_investments(self, player) -> list:
-        return invest_rules.settle(player, self.dice, self.data["scale"])
+        events = []
+        remaining = []
+        for inv in player.investments:
+            inv.turns_left -= 1
+            if inv.turns_left <= 0:
+                events.append(invest_rules.settle(player, inv, self.roll_dice(), scale=self.data["scale"]))
+            else:
+                remaining.append(inv)
+        player.investments = remaining
+        return events
 
     # ── 끝 ──────────────────────────────────────────────────
     def finish(self) -> None:
         """정산 안 된 투자의 원금을 돌려준다"""
         for player in self.players:
-            invest_rules.refund_all(player)
+            refund = sum(int(inv.amount) for inv in player.investments)
+            if refund:
+                player.add_money(refund)
+            player.investments.clear()
 
     def ranking(self) -> list:
         """[{"name", "job", "money", "happiness", "score", "character", "is_npc"}, ...] 총점 순"""
