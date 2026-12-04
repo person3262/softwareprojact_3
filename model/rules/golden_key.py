@@ -5,6 +5,7 @@ from common.constants import STAGES
 from model.rules.scale import value as scale_value
 
 MAX_KEEP = 3
+LOTTERY_WIN = 10        # 복권: 주사위 합이 이 값 이상이면 당첨
 
 
 def _card_list(cards) -> list:
@@ -62,8 +63,21 @@ def draw(player, deck: list, scale: dict, rng) -> dict:
         }
 
     # 즉시 발동 카드 (복권·꽝 등)
-    money_delta = _resolve_amount(scale, player, "money", card.get("money"))
-    happy_delta = _resolve_amount(scale, player, "happiness", card.get("happiness"))
+    lines = []
+    if card.get("id") == "lottery":
+        # 복권: 주사위 2개 합이 10 이상이면 돈 +많이 (그 단계 수치), 아니면 꽝
+        d1, d2 = rng.randint(1, 6), rng.randint(1, 6)
+        lines.append(f"복권 주사위 {d1} + {d2} = {d1 + d2}")
+        if d1 + d2 >= LOTTERY_WIN:
+            money_delta = _resolve_amount(scale, player, "money", "+많이")
+            lines.append("당첨!")
+        else:
+            money_delta = 0
+            lines.append("꽝... 종이 한 장이 남았다.")
+        happy_delta = 0
+    else:
+        money_delta = _resolve_amount(scale, player, "money", card.get("money"))
+        happy_delta = _resolve_amount(scale, player, "happiness", card.get("happiness"))
 
     actual_money = player.add_money(money_delta) if money_delta else 0
     actual_happy = player.add_happiness(happy_delta) if happy_delta else 0
@@ -76,6 +90,7 @@ def draw(player, deck: list, scale: dict, rng) -> dict:
         "happiness": actual_happy,
         "card": card,
         "kept": False,
+        "lines": lines,
     }
 
 

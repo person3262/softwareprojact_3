@@ -4,6 +4,8 @@ model/rules/exam.py  —  [팀원 담당] 의사 국가고시 (규칙 문서: �
 from common.constants import STAGES
 from model.rules.scale import value as scale_value
 
+RETRY_NAMES = {2: "재수", 3: "삼수", 4: "사수", 5: "오수"}      # 합격 문구 'N수 끝에 ...'
+
 
 def time_limit(intellect: int, lecture_pass: bool = False) -> int:
     """제한 시간(초) = 10 + 지력 ÷ 10 (+10초 인강 패스). 지력 60 → 16초"""
@@ -52,20 +54,24 @@ def grade(player, question: dict, answer, scale: dict = None) -> dict:
             happy_delta = 30 if int(player.exam_level) == 1 else 10
 
         actual_happy = player.add_happiness(happy_delta)
+        if int(player.exam_level) == 1:
+            text = "한 번에 합격! 부모님이 동네에 현수막을 거셨다."
+        else:
+            text = f"{RETRY_NAMES.get(int(player.exam_level), 'N수')} 끝에 드디어 흰 가운을 입었다."
         return {
             "kind": "exam",
             "name": "의사 국가고시 합격!",
-            "description": f"{player.exam_level}단계 국가고시에 합격해 정식 의사가 되었습니다.",
+            "description": text,
             "money": 0,
             "happiness": actual_happy,
             "passed": True,
         }
 
-    reason = "시간을 초과했습니다." if answer is None else "오답을 선택했습니다."
+    reason = "시간 초과! 내년을 기약하자..." if answer is None else f"정답은 {correct}번이었다."
     return {
         "kind": "exam",
-        "name": "의사 국가고시 불합격",
-        "description": f"{player.exam_level}단계 시험에서 떨어졌습니다. ({reason})",
+        "name": f"{player.exam_level}단계 불합격",
+        "description": reason,
         "money": 0,
         "happiness": 0,
         "passed": False,

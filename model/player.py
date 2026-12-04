@@ -28,6 +28,7 @@ class Player:
         self.job_state = "none"                # "none" / "student"(의대생) / "employed"
         self.exam_level = 1                    # 국가고시 단계 1~5
         self.lecture_pass = False              # 인강 패스 (다음 시험 +10초)
+        self.exam_bonus_seconds = 0            # 전설의 족보를 5단계에서 받으면 다음 시험 +5초
         self.shop_type = None                  # 사업가 업종 (business.json의 dict)
         self.gig = None                        # 프리랜서가 맡은 의뢰 (dict) 또는 "rest"(쉬기)
         self.gig_double = False                # 다음 의뢰 보수 2배

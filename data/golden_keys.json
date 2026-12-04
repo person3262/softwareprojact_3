@@ -24,11 +24,12 @@
       "description": "주사위 합 10 이상이면 돈 +많이, 아니면 꽝"
     },
     {
-      "id": "job_change",
-      "name": "직업 변경권",
-      "keep": true,
+      "id": "tax_refund",
+      "name": "연말정산 환급",
+      "keep": false,
       "count": 1,
-      "description": "출발 칸을 지날 때 조건에 맞는 다른 직업으로 변경"
+      "money": "+적당히",
+      "description": "13월의 월급! 돈 +적당히"
     },
     {
       "id": "invest_boost",

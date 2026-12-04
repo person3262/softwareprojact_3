@@ -27,10 +27,11 @@ class TestBusinessExample(unittest.TestCase):
         self.by_id = {b["id"]: b for b in self.data["businesses"]}
 
     def test_story_from_rules_doc(self):
-        """하늘: NFT 유행일 때 합 9 + 3 = 12 대박(+3,500만원), 스마트스토어 유행일 때 합 5 - 1 = 4 적자(-800만원)"""
+        """하늘: NFT 유행일 때 합 9 + 3 = 12 대박(+3,150만원), 스마트스토어 유행일 때 합 5 - 1 = 4 적자(-720만원)
+        (밸런스 조정으로 사업가 실적표의 돈을 모두 ×0.9)"""
         nft = self.by_id["nft"]
-        self.assertEqual(business.performance(nft, 9, "nft")["money"], 3500)
-        self.assertEqual(business.performance(nft, 5, "store")["money"], -800)
+        self.assertEqual(business.performance(nft, 9, "nft")["money"], 3150)
+        self.assertEqual(business.performance(nft, 5, "store")["money"], -720)
 
     def test_no_trend_probabilities(self):
         """유행 보정이 없을 때 적자 6 · 보통 20 · 호황 9 · 대박 1 (36가지 중)"""

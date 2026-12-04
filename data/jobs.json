@@ -10,13 +10,13 @@
         "지력": 60
       },
       "income": {
-        "money": 100,
+        "money": 110,
         "happiness": 1
       },
       "pension": 50,
       "device": "exam",
       "description": "고르면 의대생이 되어 국가고시를 본다",
-      "expected_value": 770
+      "expected_value": 840
     },
     {
       "id": "business",
@@ -63,7 +63,11 @@
       "pension": 50,
       "device": "gig",
       "description": "조건 없음. 의뢰 게시판에서 의뢰를 골라 정산한다",
-      "expected_value": 735
+      "expected_value": 735,
+      "pension_income": {
+        "money": 55,
+        "happiness": 5
+      }
     },
     {
       "id": "artist",
@@ -79,7 +83,11 @@
       "pension": 50,
       "device": "art",
       "description": "출발 칸을 지날 때마다 작품을 만들고 노년기에 회고전을 연다",
-      "expected_value": 770
+      "expected_value": 770,
+      "pension_income": {
+        "money": 20,
+        "happiness": 9
+      }
     }
   ]
 }

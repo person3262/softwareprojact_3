@@ -57,8 +57,16 @@ def items_for(player, shop: list, scale: dict) -> list:
         copied = dict(item)
         copied["price"] = abs(_resolve_amount(scale, stage, "money", item.get("price", 0)))
 
-        # stats dict 및 최상위 능력치 키 모두 대응
+        # shop.json 모양: "stat": "지력", "amount": "적당히" → {"지력": 그 단계 숫자}
+        # (stats dict, 최상위 능력치 키도 계속 읽는다)
         stats = {}
+        if item.get("stat") in STAT_KEYS and item.get("amount") is not None:
+            amount = str(item["amount"]).strip()
+            if amount and amount[0] not in "+-":
+                amount = "+" + amount
+            val = _resolve_amount(scale, stage, item["stat"], amount)
+            if val:
+                stats[item["stat"]] = val
         if isinstance(item.get("stats"), dict):
             for k, v in item["stats"].items():
                 val = _resolve_amount(scale, stage, k, v)

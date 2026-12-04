@@ -40,7 +40,9 @@ class GameState:
         quick=True면 settings의 quick_laps (발표용 빠른 모드)"""
         self.rng = rng or random.Random()
         self.data = load_all()
-        self.settings = self.data["settings"]
+        # settings.json은 {"settings": {...}} 모양이라 한 겹 벗겨야 값이 읽힌다 (안 벗기면 빠른 모드가 안 된다)
+        settings = self.data["settings"]
+        self.settings = settings.get("settings", settings) if isinstance(settings, dict) else {}
         self.laps_per_stage = list(
             self.settings.get("quick_laps" if quick else "laps_per_stage", LAPS_PER_STAGE)
         )
@@ -59,8 +61,8 @@ class GameState:
                     name=row["name"],
                     character=char_data,
                     is_npc=bool(row.get("is_npc", False)),
-                    money=start_money,
-                    happiness=start_happiness,
+                    start_money=start_money,          # Player.__init__의 인자 이름과 맞춘다
+                    start_happiness=start_happiness,
                 )
             )
 
@@ -184,17 +186,9 @@ class GameState:
         return event_rules.pick_event(self.data["events"], player, kind, self.rng)
 
     def preview(self, player, event: dict) -> dict:
-        """불운→행운 변경권 사용 여부를 묻기 전에, 플레이어 상태를 바꾸지 않고 예상 결과를 계산한다."""
-        scale = self.data["scale"]
-        stage = "청년기" if player.job_state == "student" else STAGES[max(0, min(len(STAGES) - 1, player.player_age))]
-
-        def resolve(key, raw):
-            if raw is None:
-                return 0
-            return int(raw) if isinstance(raw, (int, float)) else scale_rules.value(scale, stage, key, str(raw))
-
-        base_m = resolve("money", event.get("money"))
-        base_h = resolve("happiness", event.get("happiness"))
+        """불운→행운 변경권 사용 여부를 묻기 전에, 플레이어 상태를 바꾸지 않고 예상 결과를 계산한다.
+        "size"(가장 큰 효과 크기)는 NPC가 '적당히 이상이면 쓴다'를 판단할 때 읽는다."""
+        base_m, base_h, _ = event_rules.resolve_effects(player, event_rules.effects_of(event), self.data["scale"])
         r_stat = event.get("reduce_stat") or event.get("stat") or "체력"
         r_val = int(player.player_stats.get(r_stat, 0))
         athlete = (player.player_character or {}).get("name") == "운동부"
@@ -209,7 +203,7 @@ class GameState:
         return {
             "kind": event.get("kind", event.get("type", "badluck")),
             "name": event.get("name", ""),
-            "description": event.get("description", ""),
+            "description": event.get("description") or event.get("text", ""),
             "money": money,
             "happiness": happy,
             "base_money": base_m,
@@ -217,7 +211,15 @@ class GameState:
             "reduce_stat": r_stat,
             "reduce_value": r_val,
             "reduce_percent": pct,
+            "size": event_rules.size_of(event),
         }
+
+    def choice_options(self, player, event: dict) -> list:
+        """선택 이벤트의 선택지 (화면 ChoiceDialog와 NPC가 읽는 모양)"""
+        return event_rules.choice_options(player, event, self.data["scale"])
+
+    def with_choice(self, event: dict, index: int) -> dict:
+        return event_rules.with_choice(event, index)
 
     def apply_event(self, player, event: dict, multiplier: int = 1) -> dict:
         return event_rules.apply_event(player, event, self.data["scale"], multiplier=multiplier)
@@ -255,9 +257,12 @@ class GameState:
         )
 
     def exam_time_limit(self, player) -> int:
-        return exam_rules.time_limit(player.player_stats.get("지력", 0), player.lecture_pass)
+        """10 + 지력 ÷ 10초 (+인강 패스 10초, +전설의 족보 5단계 보너스 5초)"""
+        limit = exam_rules.time_limit(player.player_stats.get("지력", 0), player.lecture_pass)
+        return limit + int(getattr(player, "exam_bonus_seconds", 0))
 
     def grade_exam(self, player, question: dict, answer) -> dict:
+        player.exam_bonus_seconds = 0          # 족보 보너스 시간은 한 번만
         return exam_rules.grade(player, question, answer, scale=self.data["scale"])
 
     def retry_exam(self, player) -> bool:
@@ -346,6 +351,7 @@ class GameState:
         if player.job_state == "employed" and self.job_id(player) == "business":
             biz = player.shop_type or self.businesses[0]
             perf = biz_rules.performance(biz, dice_sum, trend_id=self.trend, use_trend=True)
+            perf["money"] = income_rules.with_promotion(player, perf["money"])   # 승진 +10%씩
             perf_m = player.add_money(perf["money"]) if perf["money"] else 0
             perf_h = player.add_happiness(perf["happiness"]) if perf["happiness"] else 0
 

@@ -204,22 +204,6 @@ class GameController(QObject):
         if player.job_state != "employed":
             return
 
-        # 직업 변경권
-        card = self.game.card(player, "job_change")
-        if card:
-            new_job_id = self.decider(player).ask_job(
-                player,
-                self.game.jobs_for(player),
-                exclude=("doctor", job_id),
-                allow_keep=True,
-                heading="직업 변경권: 다른 직업으로 바꿀까요?",
-            )
-            if new_job_id:
-                self.game.take_card(player, "job_change")
-                self.show(player, self.game.set_job(player, new_job_id))
-                self.after_job(player)
-                return
-
         if job_id == "business":
             self.switch_business(player)
         elif job_id == "freelancer":
@@ -280,14 +264,14 @@ class GameController(QObject):
         kind = self.game.board_kinds[player.player_position]
         if kind == "luck":
             double = self.game.take_card(player, "double_luck")
-            event = self.game.draw_event(player, "luck")
+            event = self.resolve_choice(player, self.game.draw_event(player, "luck"))
             self.show(player, self.game.apply_event(player, event, 2 if double else 1))
         elif kind == "badluck":
             template = self.game.draw_event(player, "badluck")
             card = self.game.card(player, "bad_to_good")
             if card and self.decider(player).ask_use_card(player, card, self.game.preview(player, template)):
                 self.game.take_card(player, "bad_to_good")
-                template = self.game.draw_event(player, "luck")
+                template = self.resolve_choice(player, self.game.draw_event(player, "luck"))
             self.show(player, self.game.apply_event(player, template))
         elif kind == "golden_key":
             self.show(player, self.game.draw_golden_key(player))
@@ -302,6 +286,14 @@ class GameController(QObject):
                 player,
                 {"kind": "info", "name": "휴식", "description": "다음 턴은 쉰다. 그 턴 수입은 없다."},
             )
+
+    def resolve_choice(self, player, event: dict) -> dict:
+        """선택 이벤트('지갑을 주웠다')면 가진다·돌려준다 중 하나를 묻고, 고른 효과로 바꾼 이벤트를 돌려준다."""
+        if not event.get("choices"):
+            return event
+        options = self.game.choice_options(player, event)
+        index = self.decider(player).ask_choice(player, event.get("name", ""), event.get("text", ""), options)
+        return self.game.with_choice(event, index)
 
     # ── 6 매 턴 수입 ────────────────────────────────────────────
     def income(self, player, steps: int, dice_sum: int) -> None:

@@ -112,7 +112,7 @@
       "jackpot": [10, 12],
       "bonus": {
         "text": "입소문! 다음 의뢰 보수 2배",
-        "next_double": true
+        "double_next": true
       }
     }
   ]

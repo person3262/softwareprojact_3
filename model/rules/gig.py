@@ -3,6 +3,8 @@ model/rules/gig.py  —  [팀원 담당] 프리랜서 의뢰 게시판 (규칙 �
 """
 from model.rules.events import reduce_damage
 
+REST_HAPPINESS = 50     # '이번 바퀴는 쉰다'를 고르면 정산 때 행복 +50 (한 바퀴 안식월)
+
 
 def draw_three(gigs: list, rng) -> list:
     """의뢰 카드 3장 (펼친 3장은 고른 것까지 모두 다시 섞어 넣는다)"""
@@ -10,20 +12,21 @@ def draw_three(gigs: list, rng) -> list:
     return rng.sample(items, min(3, len(items)))
 
 
-def _in_range(total: int, spec, default_fn) -> bool:
-    """JSON의 주사위 조건(int, [min, max], None)을 판정한다."""
-    if spec is None:
-        return default_fn(total)
+def _range(spec):
+    """주사위 범위 [2, 5] → (2, 5). {"range": [...]} 모양도 읽는다. 없으면 None"""
+    if isinstance(spec, dict):
+        spec = spec.get("range")
     if isinstance(spec, (list, tuple)) and len(spec) == 2:
-        return int(spec[0]) <= total <= int(spec[1])
-    if isinstance(spec, int):
-        return total == spec
-    return default_fn(total)
+        return int(spec[0]), int(spec[1])
+    return None
 
 
 def settle(player, dice: tuple) -> dict:
-    """맡은 의뢰 정산: 보수(gig_double이면 2배) + 정산 주사위로 사고(피해 감소 공식)·대박.
-    '쉰다'(player.gig == "rest")였으면 행복 +적당히(+50). 화면용 이벤트 dict(kind "gig")를 돌려준다."""
+    """맡은 의뢰 정산 (규칙 문서: 프리랜서 › 정산).
+    보수(입소문이면 2배)를 받고, 정산 주사위 합이 그 카드의 risk 범위면 사고(카드의 stat으로 피해 감소),
+    jackpot 범위면 bonus(돈·행복·다음 의뢰 2배)를 받는다. 카드에 범위가 없으면 사고·대박도 없다.
+    카드의 stats(무료 의뢰 센스 +3)는 정산 때 더한다. '쉰다'였으면 행복 +50.
+    화면용 이벤트 dict(kind "gig")를 돌려준다."""
     gig = player.gig
     player.gig = None
 
@@ -31,10 +34,10 @@ def settle(player, dice: tuple) -> dict:
         return None
 
     if gig == "rest":
-        actual_happy = player.add_happiness(50)
+        actual_happy = player.add_happiness(REST_HAPPINESS)
         return {
             "kind": "gig",
-            "name": "프리랜서 휴식",
+            "name": "한 바퀴 안식월",
             "description": "의뢰를 쉬며 재충전했습니다.",
             "money": 0,
             "happiness": actual_happy,
@@ -53,67 +56,58 @@ def settle(player, dice: tuple) -> dict:
     extra_money = 0
     extra_happy = 0
     outcome = "보통"
-    result_extra = {}
+    lines = [f"보수 {pay:,}만원" + (" (입소문 덕분에 2배!)" if doubled else ""),
+             f"정산 주사위 {d1} + {d2} = {total}"]
 
-    accident = gig.get("accident") if isinstance(gig.get("accident"), dict) else None
-    jackpot = gig.get("jackpot") if isinstance(gig.get("jackpot"), dict) else None
+    accident = gig.get("accident") if isinstance(gig.get("accident"), dict) else {}
+    bonus = gig.get("bonus") if isinstance(gig.get("bonus"), dict) else {}
+    if not bonus and isinstance(gig.get("jackpot"), dict):
+        bonus = gig["jackpot"]
+    risk = _range(gig.get("risk")) or _range(accident) or _range(gig.get("accident_range"))
+    jackpot = _range(gig.get("jackpot")) or _range(gig.get("jackpot_range"))
 
-    is_accident = _in_range(
-        total,
-        accident.get("range") if accident else gig.get("accident_range"),
-        lambda t: t <= 4,
-    )
-    is_jackpot = _in_range(
-        total,
-        jackpot.get("range") if jackpot else gig.get("jackpot_range"),
-        lambda t: t >= 11,
-    )
-
-    if is_accident:
+    if risk and risk[0] <= total <= risk[1]:
         outcome = "사고"
-        base_m = int((accident or {}).get("money", gig.get("accident_money", -(pay // 2))))
-        base_h = int((accident or {}).get("happiness", gig.get("accident_happiness", -30)))
-        reduce_stat = (accident or {}).get("stat") or gig.get("reduce_stat") or "체력"
+        base_m = int(accident.get("money", 0))
+        base_h = int(accident.get("happiness", 0))
+        reduce_stat = gig.get("stat") or accident.get("stat") or gig.get("reduce_stat") or "체력"
         stat_val = int(player.player_stats.get(reduce_stat, 0))
         athlete = (player.player_character or {}).get("name") == "운동부"
         use_ins = bool(getattr(player, "insurance", False))
 
-        actual_m = reduce_damage(base_m, stat_val, athlete=athlete, insurance=use_ins) if base_m < 0 else base_m
-        actual_h = reduce_damage(base_h, stat_val, athlete=athlete, insurance=use_ins) if base_h < 0 else base_h
+        extra_money = reduce_damage(base_m, stat_val, athlete=athlete, insurance=use_ins) if base_m < 0 else base_m
+        extra_happy = reduce_damage(base_h, stat_val, athlete=athlete, insurance=use_ins) if base_h < 0 else base_h
         if (base_m < 0 or base_h < 0) and use_ins:
             player.insurance = False
 
-        extra_money = actual_m
-        extra_happy = actual_h
-
-        ref_base = abs(base_m) if base_m < 0 else abs(base_h)
-        ref_actual = abs(actual_m) if base_m < 0 else abs(actual_h)
-        reduce_pct = ((ref_base - ref_actual) * 100) // ref_base if ref_base > 0 else 0
-        result_extra.update({
-            "base_money": base_m,
-            "base_happiness": base_h,
-            "reduce_stat": reduce_stat,
-            "reduce_value": stat_val,
-            "reduce_percent": reduce_pct,
-        })
-    elif is_jackpot:
+        before, after = (base_m, extra_money) if base_m else (base_h, extra_happy)
+        unit = "만원" if base_m else ""
+        label = "돈" if base_m else "행복"
+        pct = ((abs(before) - abs(after)) * 100) // abs(before) if before else 0
+        lines.append(f"사고: {accident.get('text', '')}")
+        lines.append(f"{label} {before:,}{unit} → {after:,}{unit} ({reduce_stat} {stat_val} 덕분에 {pct}% 덜 아팠어요)")
+    elif jackpot and jackpot[0] <= total <= jackpot[1]:
         outcome = "대박"
-        extra_money = int((jackpot or {}).get("money", gig.get("jackpot_money", pay // 2)))
-        extra_happy = int((jackpot or {}).get("happiness", gig.get("jackpot_happiness", 20)))
+        extra_money = int(bonus.get("money", 0))
+        extra_happy = int(bonus.get("happiness", 0))
+        if bonus.get("double_next") or bonus.get("next_double"):
+            player.gig_double = True
+        lines.append(f"대박: {bonus.get('text', '')}")
 
     total_money = player.add_money(pay + extra_money) if (pay + extra_money) else 0
     total_happy = player.add_happiness(happiness + extra_happy) if (happiness + extra_happy) else 0
+    actual_stats = {}
+    for stat, value in (gig.get("stats") or {}).items():
+        if value:
+            actual_stats[stat] = player.add_stat(stat, int(value))
 
-    double_note = " (보수 2배)" if doubled else ""
-    desc = f"{gig.get('name', '의뢰')} 정산 — 주사위 합 {total} ({outcome}){double_note}"
-
-    res = {
+    return {
         "kind": "gig",
         "name": f"의뢰 정산: {gig.get('name', '프리랜서')}",
-        "description": desc,
+        "description": gig.get("quote", ""),
         "money": total_money,
         "happiness": total_happy,
+        "stats": actual_stats,
+        "lines": lines,
         "outcome": outcome,
     }
-    res.update(result_extra)
-    return res

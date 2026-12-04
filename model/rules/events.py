@@ -2,7 +2,8 @@
 model/rules/events.py  —  [팀원 담당] 행운·불행 이벤트 (규칙 문서: 이벤트)
 """
 from common.constants import STAGES
-from model.rules.scale import value as scale_value
+from model.rules.income import MAX_PROMOTION
+from model.rules.scale import SIZES, value as scale_value
 
 STAT_KEYS = ("지력", "체력", "센스")
 
@@ -17,7 +18,7 @@ def _stage_name(player) -> str:
 
 def pick_event(events: list, player, kind: str, rng):
     """그 사람의 단계에 맞는 이벤트를 하나 뽑는다.
-    유아기·청년기·노년기: 그 단계 표 / 성년기·중년기: 내 직업 3개 + 공통 3개 /
+    유아기·청년기·노년기: 그 단계 표 / 성년기·중년기: 내 직업 3개 + 공통(승진 + 결혼 또는 출산) /
     의대생: 청년기 이벤트 + 수험생 이벤트 (청년기 수치)"""
     items = events.get("events", events) if isinstance(events, dict) else events
     same_kind = [e for e in items if e.get("kind", e.get("type")) == kind]
@@ -46,6 +47,11 @@ def pick_event(events: list, player, kind: str, rng):
             job_ok = (e_job in (None, "", "common", "공통")) or (e_job in (job_id, job_name))
             if stage_ok and job_ok:
                 pool.append(e)
+
+    # 가족 이벤트: 결혼 전에는 출산이 나오지 않고, 결혼한 뒤에는 결혼 자리에 출산이 나온다
+    married = bool(getattr(player, "married", False))
+    pool = [e for e in pool
+            if not (e.get("special") == "marry" and married) and not (e.get("special") == "birth" and not married)]
 
     candidates = pool if pool else same_kind
     return rng.choice(candidates)
@@ -76,25 +82,101 @@ def _resolve_amount(scale: dict, stage: str, key: str, raw) -> int:
     return scale_value(scale, stage, key, str(raw))
 
 
-def apply_event(player, event: dict, scale: dict, multiplier: int = 1) -> dict:
-    """이벤트를 적용하고 화면용 dict를 돌려준다.
-    불행이면 base_money/base_happiness(줄기 전), reduce_stat, reduce_value, reduce_percent도 넣는다
-    → 화면에 '행복 -50 → -41, 체력 34 덕분에 18% 덜 아팠어요'가 나온다."""
+def effects_of(event: dict) -> dict:
+    """이벤트 효과 {"money": "+적당히", "happiness": "-조금", "지력": "+조금", ...}.
+    events.json은 효과를 "effects" 안에 적는다. 예전처럼 최상위에 money/happiness/stats가 있어도 읽는다."""
+    effects = dict(event.get("effects") or {})
+    for key in ("money", "happiness") + STAT_KEYS:
+        if key in event and key not in effects:
+            effects[key] = event[key]
+    if isinstance(event.get("stats"), dict):
+        for key, val in event["stats"].items():
+            effects.setdefault(key, val)
+    return effects
+
+
+def size_of(event: dict) -> str:
+    """효과 크기 중 가장 큰 단어 ("조금"/"적당히"/"많이"). NPC가 불운→행운 변경권을 쓸지 정할 때 쓴다."""
+    words = [str(v).strip().lstrip("+-").strip() for v in effects_of(event).values()]
+    words = [w for w in words if w in SIZES]
+    return max(words, key=lambda w: SIZES[w]) if words else ""
+
+
+def resolve_effects(player, effects: dict, scale: dict, multiplier: int = 1) -> tuple:
+    """크기 단어를 그 사람 단계의 숫자로 바꾼다 → (돈, 행복, {능력치: 값}). 피해 감소는 하지 않는다."""
     scale_table = scale.get("scale", scale) if isinstance(scale, dict) else scale
     stage = _stage_name(player)
-    kind = event.get("kind", event.get("type", "luck"))
     mult = int(multiplier)
-
-    base_money = _resolve_amount(scale_table, stage, "money", event.get("money")) * mult
-    base_happiness = _resolve_amount(scale_table, stage, "happiness", event.get("happiness")) * mult
-
-    raw_stats = {}
+    money = _resolve_amount(scale_table, stage, "money", effects.get("money")) * mult
+    happiness = _resolve_amount(scale_table, stage, "happiness", effects.get("happiness")) * mult
+    stats = {}
     for s in STAT_KEYS:
-        val = event.get(s)
-        if val is None and isinstance(event.get("stats"), dict):
-            val = event["stats"].get(s)
-        if val is not None:
-            raw_stats[s] = _resolve_amount(scale_table, stage, s, val) * mult
+        if effects.get(s) is not None:
+            stats[s] = _resolve_amount(scale_table, stage, s, effects[s]) * mult
+    return money, happiness, stats
+
+
+def choice_options(player, event: dict, scale: dict) -> list:
+    """선택 이벤트('지갑을 주웠다')의 선택지를 화면·NPC용 dict로: [{"name", "money", "happiness", "stats"}, ...]"""
+    options = []
+    for choice in event.get("choices") or []:
+        money, happiness, stats = resolve_effects(player, choice.get("effects") or {}, scale)
+        options.append({"name": choice.get("label", "선택"), "money": money, "happiness": happiness,
+                        "stats": {k: v for k, v in stats.items() if v}})
+    return options
+
+
+def with_choice(event: dict, index: int) -> dict:
+    """고른 선택지의 효과로 바꾼 이벤트 (이름 뒤에 선택지를 붙인다)"""
+    choices = event.get("choices") or []
+    if not choices:
+        return event
+    choice = choices[max(0, min(len(choices) - 1, int(index or 0)))]
+    chosen = {k: v for k, v in event.items() if k != "choices"}
+    chosen["effects"] = dict(choice.get("effects") or {})
+    chosen["name"] = f"{event.get('name', '')}: {choice.get('label', '')}"
+    return chosen
+
+
+def _apply_special(player, special: str, lines: list) -> None:
+    """특수 효과 (규칙 문서: 이벤트 › 특성과 지속 효과, 수험생 이벤트)"""
+    if special == "promote":
+        if int(getattr(player, "income_bonus", 0)) < MAX_PROMOTION:
+            player.income_bonus += 1
+            lines.append(f"매 턴 수입 +10% (승진 {player.income_bonus}/{MAX_PROMOTION})")
+        else:
+            lines.append(f"이미 {MAX_PROMOTION}번 승진해서 수입은 그대로다.")
+    elif special == "marry":
+        if getattr(player, "married", False):
+            lines.append("이미 결혼했다. 결혼기념일 여행을 다녀왔다.")
+        else:
+            player.married = True
+            lines.append("지속 효과: 매 턴 행복 +5")
+    elif special == "birth":
+        player.children = int(getattr(player, "children", 0)) + 1
+        lines.append(f"지속 효과: 매 턴 행복 +5, 돈 -50만원 (아이 {player.children}명)")
+    elif special == "rest":
+        player.skip_turns += 1                  # 카드에 '다음 턴 1번 쉽니다'가 따로 나온다
+    elif special == "exam_hint":
+        if int(getattr(player, "exam_level", 1)) < 5:
+            player.exam_level += 1
+            lines.append(f"다음 시험이 한 단계 쉬워졌다 ({player.exam_level}단계).")
+        else:
+            player.exam_bonus_seconds = 5
+            lines.append("다음 시험 제한 시간 +5초")
+
+
+def apply_event(player, event: dict, scale: dict, multiplier: int = 1) -> dict:
+    """이벤트를 적용하고 화면용 dict를 돌려준다.
+    효과는 events.json의 "effects"(크기 단어)를 그 단계 숫자로 바꿔 쓰고, 설명은 "text"를 쓴다.
+    불행이면 base_money/base_happiness(줄기 전), reduce_stat, reduce_value, reduce_percent도 넣는다
+    → 화면에 '행복 -50 → -41, 체력 34 덕분에 18% 덜 아팠어요'가 나온다.
+    special(승진·결혼·출산·과로·족보)은 지속 효과를 남기고 lines에 설명을 붙인다."""
+    kind = event.get("kind", event.get("type", "luck"))
+    base_money, base_happiness, raw_stats = resolve_effects(player, effects_of(event), scale, multiplier)
+    lines = []
+    if int(multiplier) > 1:
+        lines.append("황금열쇠 '행운 보상 2배' 적용!")
 
     money_delta = base_money
     happy_delta = base_happiness
@@ -115,6 +197,7 @@ def apply_event(player, event: dict, scale: dict, multiplier: int = 1) -> dict:
             happy_delta = reduce_damage(base_happiness, reduce_value, athlete=athlete, insurance=use_insurance)
         if has_damage and use_insurance:
             player.insurance = False
+            lines.append("보험 덕분에 피해가 절반으로 줄었다.")
 
         # 화면 표시용 감소율(%) 계산
         ref_base = abs(base_money) if base_money < 0 else abs(base_happiness)
@@ -130,17 +213,23 @@ def apply_event(player, event: dict, scale: dict, multiplier: int = 1) -> dict:
             actual_stats[s] = player.add_stat(s, amt)
 
     # 특수 효과 (쉬는 턴 등)
+    skip_before = player.skip_turns
     skip = int(event.get("skip_turns", 0))
     if skip > 0:
         player.skip_turns += skip
+    if event.get("special"):
+        _apply_special(player, event["special"], lines)
+    skip = player.skip_turns - skip_before
 
     result = {
         "kind": kind,
         "name": event.get("name", ""),
-        "description": event.get("description", ""),
+        "description": event.get("description") or event.get("text", ""),
         "money": actual_money,
         "happiness": actual_happiness,
         "stats": actual_stats,
+        "lines": lines,
+        "size": size_of(event),
     }
     if skip > 0:
         result["skip_turns"] = skip
