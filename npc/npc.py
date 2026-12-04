@@ -30,6 +30,7 @@ WORK_TURNS = 16                # 성년기·중년기에 일하는 턴 수 (약 
 PENSION_TURNS = 4              # 노년기 턴 수 (약 4)
 AVG_MOVE = 7                   # 주사위 2개 합 평균
 EMERGENCY_FUND = 500           # 비상금 500만원: 이만큼은 남겨 둔다
+REACH_GAP = 10          # 직업을 고르기 전, 모자란 능력치 합이 이 값 이하인 직업만 상점 목표로 삼는다
 INVEST_RATIO = 50              # 투자 금액 = (보유 자금 - 비상금)의 50%
 SWITCH_MONEY = 2000            # 업종 바꾸기: 2,000만원 이상 있을 때만
 SWITCH_ROUNDS = 2              # 업종 바꾸기: 유행이 2라운드 이상 남았을 때만
@@ -74,13 +75,13 @@ def job_turn_value(job) -> int:
     return j.expected_value or (j.income_money + j.income_happiness * HAPPINESS_WEIGHT) * AVG_MOVE
 
 
-def job_value(job, intellect: int = 60) -> int:
+def job_value(job, intellect: int = 60, exam_done: bool = False) -> int:
     """직업 선택 점수 = 매 턴 기대 점수 × 16 + 연금(매 턴 기대 점수 × 4 × 연금 비율)
-    의사는 '평균 재수 턴 × 770'을 뺀다."""
+    의사는 '평균 재수 턴 × 770'을 뺀다. 이미 합격한 의사(exam_done)는 빼지 않는다."""
     j = read_job(job)
     per_turn = job_turn_value(j)
     value = per_turn * WORK_TURNS + per_turn * PENSION_TURNS * j.pension // 100
-    if j.device == "exam" or j.id == "doctor":
+    if not exam_done and (j.device == "exam" or j.id == "doctor"):
         value -= expected_retakes_x1000(intellect) * DOCTOR_TURN_VALUE // 1000
     return value
 
@@ -138,7 +139,8 @@ class NPC:
         best = max(able, key=lambda j: job_value(j, intellect))
         if allow_keep:
             current = next((j for j in candidates if info.job in (j.id, j.name)), None)
-            if current is not None and job_value(current, intellect) >= job_value(best, intellect):
+            held = info.job_state == "employed"          # 지금 직업은 이미 가진 것 (합격한 의사면 재수 비용 없음)
+            if current is not None and job_value(current, intellect, exam_done=held) >= job_value(best, intellect):
                 return None
             if current is not None and best.id == current.id:
                 return None
@@ -196,13 +198,18 @@ class NPC:
 
     # ── 돈 쓰기 ─────────────────────────────────────────────────
     def ask_shop(self, player, items, jobs=()):
-        """직업 전: 목표 직업에 모자란 능력치를 산다. 직업 후: 비상금이 남을 때만 보험.
+        """직업 전: 목표 직업(모자란 능력치 합이 REACH_GAP 이하인 직업 중 가장 좋은 것)에 모자란 능력치를 산다. 직업 후: 비상금이 남을 때만 보험.
         items의 price는 그 단계 가격(Model이 계산해서 넘김). 반환: 상품 번호 / None"""
         info = read_player(player)
         goods = [read_item(i) for i in items]
         affordable = [(n, g) for n, g in enumerate(goods) if g.price <= info.money]
         if info.job_state == "none" and stage_index(info.stage) < STAGE_ADULT and jobs:
-            target = max((read_job(j) for j in jobs), key=lambda j: job_value(j, info.stats.get("지력", 0)))
+            infos = [read_job(j) for j in jobs]
+
+            def gap(job):            # 그 직업 조건까지 모자란 능력치 합
+                return sum(max(0, need - info.stats.get(s, 0)) for s, need in job.requirements.items())
+            reachable = [j for j in infos if gap(j) <= REACH_GAP] or infos
+            target = max(reachable, key=lambda j: job_value(j, info.stats.get("지력", 0)))
             missing = {s: v - info.stats.get(s, 0) for s, v in target.requirements.items() if v > info.stats.get(s, 0)}
             if not missing:
                 return None

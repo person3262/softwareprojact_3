@@ -1,5 +1,5 @@
 {
-  "_설명": "직업 5개. expected_value는 NPC가 직업을 고를 때 쓰는 매 턴 기대 점수. TODO(팀원): 나머지 직업 추가",
+  "_설명": "직업 5개. expected_value는 NPC가 직업을 고를 때 쓰는 매 턴 기대 점수",
   "_출처": "게임 규칙 문서 › 직업 5개와 직업 선택 규칙",
   "jobs": [
     {
@@ -10,13 +10,13 @@
         "지력": 60
       },
       "income": {
-        "money": 100,
+        "money": 110,
         "happiness": 1
       },
       "pension": 50,
       "device": "exam",
       "description": "고르면 의대생이 되어 국가고시를 본다",
-      "expected_value": 770
+      "expected_value": 840
     },
     {
       "id": "business",
@@ -34,6 +34,60 @@
       "device": "business",
       "description": "업종을 고르고 주사위와 유행으로 실적이 정해진다",
       "expected_value": 760
+    },
+    {
+      "id": "civil",
+      "name": "공무원",
+      "category": "밸런스",
+      "requirements": {
+        "지력": 45
+      },
+      "income": {
+        "money": 70,
+        "happiness": 3
+      },
+      "pension": 80,
+      "device": null,
+      "description": "고유 장치 없음. 이벤트가 작고 연금이 80%로 안정적이다",
+      "expected_value": 700
+    },
+    {
+      "id": "freelancer",
+      "name": "프리랜서",
+      "category": "행복 우선",
+      "requirements": {},
+      "income": {
+        "money": 25,
+        "happiness": 5
+      },
+      "pension": 50,
+      "device": "gig",
+      "description": "조건 없음. 의뢰 게시판에서 의뢰를 골라 정산한다",
+      "expected_value": 735,
+      "pension_income": {
+        "money": 55,
+        "happiness": 5
+      }
+    },
+    {
+      "id": "artist",
+      "name": "예술가",
+      "category": "행복 우선",
+      "requirements": {
+        "센스": 60
+      },
+      "income": {
+        "money": 0,
+        "happiness": 9
+      },
+      "pension": 50,
+      "device": "art",
+      "description": "출발 칸을 지날 때마다 작품을 만들고 노년기에 회고전을 연다",
+      "expected_value": 770,
+      "pension_income": {
+        "money": 20,
+        "happiness": 9
+      }
     }
   ]
 }

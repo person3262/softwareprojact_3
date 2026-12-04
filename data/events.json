@@ -1,5 +1,5 @@
 {
-  "_설명": "행운·불행 이벤트. effects는 크기 단어(+조금/-적당히/+많이), stat은 피해를 줄이는 능력치. job: 직업 id / common(성년기·중년기 공통) / student(의대생) / 없음(유아기·청년기·노년기). TODO(팀원): '이벤트 표' 탭 전체를 옮긴다",
+  "_설명": "행운·불행 이벤트. effects는 크기 단어(+조금/-적당히/+많이), stat은 피해를 줄이는 능력치. job: 직업 id / common(성년기·중년기 공통) / student(의대생) / 없음(유아기·청년기·노년기)",
   "_출처": "게임 규칙 문서 › 이벤트 표 탭",
   "events": [
     {
@@ -7,11 +7,407 @@
       "stage": "유아기",
       "kind": "luck",
       "name": "생일잔치",
-      "effects": {
-        "happiness": "+많이",
-        "센스": "+조금"
-      },
+      "effects": { "happiness": "+많이", "센스": "+조금" },
       "text": "케이크에 촛불이 하나!"
+    },
+    {
+      "id": "K-L2",
+      "stage": "유아기",
+      "kind": "luck",
+      "name": "언어를 배웠다",
+      "effects": { "happiness": "+적당히", "지력": "+적당히" },
+      "text": "드디어 첫 마디를 떼었다!"
+    },
+    {
+      "id": "K-L3",
+      "stage": "유아기",
+      "kind": "luck",
+      "name": "길가에서 예쁜 돌을 주웠다",
+      "effects": { "happiness": "+조금", "센스": "+조금" },
+      "text": "반짝이는 돌멩이를 보물상자에 넣었다."
+    },
+    {
+      "id": "K-L4",
+      "stage": "유아기",
+      "kind": "luck",
+      "name": "지갑을 주웠다",
+      "effects": { "money": "+적당히", "happiness": "+적당히" },
+      "choices": [
+        { "label": "가진다", "effects": { "money": "+많이", "happiness": "-조금" } },
+        { "label": "돌려준다", "effects": { "money": "+적당히", "happiness": "+적당히" } }
+      ],
+      "text": "길에서 주인 없는 지갑을 발견했다."
+    },
+    {
+      "id": "K-L5",
+      "stage": "유아기",
+      "kind": "luck",
+      "name": "길가에서 동전을 주웠다",
+      "effects": { "money": "+조금" },
+      "text": "반짝이는 동전을 주워 저금통에 넣었다."
+    },
+    {
+      "id": "K-L6",
+      "stage": "유아기",
+      "kind": "luck",
+      "name": "놀이터 대장",
+      "effects": { "happiness": "+조금", "체력": "+적당히" },
+      "text": "미끄럼틀과 그네를 모두 정복했다."
+    },
+    {
+      "id": "K-B1",
+      "stage": "유아기",
+      "kind": "badluck",
+      "name": "친구랑 크게 싸웠다",
+      "effects": { "happiness": "-많이" },
+      "stat": "체력",
+      "text": "장난감 때문에 친구와 다퉜다."
+    },
+    {
+      "id": "K-B2",
+      "stage": "유아기",
+      "kind": "badluck",
+      "name": "좋아하는 인형이 사라졌다",
+      "effects": { "happiness": "-적당히" },
+      "stat": "센스",
+      "text": "아무리 찾아도 애착 인형이 보이지 않는다."
+    },
+    {
+      "id": "K-B3",
+      "stage": "유아기",
+      "kind": "badluck",
+      "name": "비가 온다",
+      "effects": { "happiness": "-조금" },
+      "stat": "체력",
+      "text": "놀이터에 못 나가서 시무룩하다."
+    },
+    {
+      "id": "K-B4",
+      "stage": "유아기",
+      "kind": "badluck",
+      "name": "모바일 결제 버튼을 잘못 눌렀다",
+      "effects": { "money": "-많이" },
+      "stat": "지력",
+      "text": "게임 아이템을 실수로 결제해 버렸다."
+    },
+    {
+      "id": "K-B5",
+      "stage": "유아기",
+      "kind": "badluck",
+      "name": "지폐랑 종이를 헷갈려서 돈을 태웠다",
+      "effects": { "money": "-적당히" },
+      "stat": "지력",
+      "text": "소중한 지폐가 한순간에 재가 되었다."
+    },
+    {
+      "id": "K-B6",
+      "stage": "유아기",
+      "kind": "badluck",
+      "name": "엄마한테 세뱃돈을 빼앗겼다",
+      "effects": { "money": "-조금" },
+      "stat": "센스",
+      "text": "엄마가 대신 맡아 둔다고 하셨다..."
+    },
+
+    {
+      "id": "Y-L1",
+      "stage": "청년기",
+      "kind": "luck",
+      "name": "세뱃돈",
+      "effects": { "money": "+많이" },
+      "text": "친척 어른들께 두둑한 세뱃돈을 받았다!"
+    },
+    {
+      "id": "Y-L2",
+      "stage": "청년기",
+      "kind": "luck",
+      "name": "심부름",
+      "effects": { "money": "+조금", "체력": "+조금" },
+      "text": "심부름을 다녀오고 거스름돈을 받았다."
+    },
+    {
+      "id": "Y-L3",
+      "stage": "청년기",
+      "kind": "luck",
+      "name": "패딩 속 지폐",
+      "effects": { "money": "+조금", "happiness": "+조금" },
+      "text": "작년 겨울 패딩 주머니에서 비상금을 발견했다!"
+    },
+    {
+      "id": "Y-L4",
+      "stage": "청년기",
+      "kind": "luck",
+      "name": "대회 입상",
+      "effects": { "money": "+조금", "happiness": "+적당히", "random_stat": "+적당히" },
+      "text": "교내 대회에서 당당히 입상했다!"
+    },
+    {
+      "id": "Y-L5",
+      "stage": "청년기",
+      "kind": "luck",
+      "name": "시험 잘침",
+      "effects": { "happiness": "+많이", "지력": "+적당히" },
+      "text": "공부한 부분만 쏙쏙 나왔다!"
+    },
+    {
+      "id": "Y-L6",
+      "stage": "청년기",
+      "kind": "luck",
+      "name": "맛도리 급식",
+      "effects": { "happiness": "+조금", "체력": "+조금" },
+      "text": "오늘 급식 반찬이 역대급이다."
+    },
+    {
+      "id": "Y-L7",
+      "stage": "청년기",
+      "kind": "luck",
+      "name": "수학여행",
+      "effects": { "happiness": "+적당히", "센스": "+조금" },
+      "text": "친구들과 잊지 못할 추억을 만들었다."
+    },
+    {
+      "id": "Y-B1",
+      "stage": "청년기",
+      "kind": "badluck",
+      "name": "지갑 분실",
+      "effects": { "money": "-조금" },
+      "stat": "지력",
+      "text": "주머니에 있던 지갑이 감쪽같이 사라졌다."
+    },
+    {
+      "id": "Y-B2",
+      "stage": "청년기",
+      "kind": "badluck",
+      "name": "용돈 삭감",
+      "effects": { "money": "-적당히" },
+      "stat": "센스",
+      "text": "성적표 때문에 이번 달 용돈이 줄었다."
+    },
+    {
+      "id": "Y-B3",
+      "stage": "청년기",
+      "kind": "badluck",
+      "name": "시험 망침",
+      "effects": { "happiness": "-많이" },
+      "stat": "지력",
+      "text": "OMR 카드를 밀려 써 버렸다..."
+    },
+    {
+      "id": "Y-B4",
+      "stage": "청년기",
+      "kind": "badluck",
+      "name": "개학 전날",
+      "effects": { "happiness": "-적당히" },
+      "stat": "체력",
+      "text": "방학 숙제가 아직 산더미처럼 남아 있다."
+    },
+    {
+      "id": "Y-B5",
+      "stage": "청년기",
+      "kind": "badluck",
+      "name": "중고거래 사기",
+      "effects": { "money": "-조금", "happiness": "-적당히" },
+      "stat": "센스",
+      "text": "택배 상자를 열어 보니 벽돌이 들어 있었다."
+    },
+    {
+      "id": "Y-B6",
+      "stage": "청년기",
+      "kind": "badluck",
+      "name": "자리 뽑기 망함",
+      "effects": { "happiness": "-조금" },
+      "stat": "센스",
+      "text": "교탁 바로 앞 자리에 당첨됐다."
+    },
+
+    {
+      "id": "S-L1",
+      "stage": "청년기",
+      "job": "student",
+      "kind": "luck",
+      "name": "전설의 족보",
+      "effects": {},
+      "special": "exam_hint",
+      "text": "선배가 물려준 족보를 손에 넣었다."
+    },
+    {
+      "id": "S-L2",
+      "stage": "청년기",
+      "job": "student",
+      "kind": "luck",
+      "name": "모의고사 전국 1등",
+      "effects": { "happiness": "+적당히", "지력": "+적당히" },
+      "text": "엄마가 동네방네 자랑하고 다닌다."
+    },
+    {
+      "id": "S-B1",
+      "stage": "청년기",
+      "job": "student",
+      "kind": "badluck",
+      "name": "옆집 애는 붙었다더라",
+      "effects": { "happiness": "-적당히" },
+      "stat": "센스",
+      "text": "명절마다 듣는 그 이름, 엄친아."
+    },
+    {
+      "id": "S-B2",
+      "stage": "청년기",
+      "job": "student",
+      "kind": "badluck",
+      "name": "독서실 다리 떨기 빌런",
+      "effects": { "happiness": "-조금" },
+      "stat": "체력",
+      "text": "옆자리 책상이 하루 종일 흔들린다."
+    },
+
+    {
+      "id": "X-A-L1",
+      "stage": "성년기",
+      "job": "common",
+      "kind": "luck",
+      "name": "승진",
+      "effects": { "happiness": "+조금" },
+      "special": "promote",
+      "text": "노력을 인정받아 한 단계 올라섰다!"
+    },
+    {
+      "id": "X-A-L2",
+      "stage": "성년기",
+      "job": "common",
+      "kind": "luck",
+      "name": "결혼",
+      "effects": { "happiness": "+많이" },
+      "special": "marry",
+      "text": "평생 내 편이 생겼다."
+    },
+    {
+      "id": "X-A-L3",
+      "stage": "성년기",
+      "job": "common",
+      "kind": "luck",
+      "name": "출산",
+      "effects": { "happiness": "+많이" },
+      "special": "birth",
+      "text": "세상에서 가장 소중한 가족이 태어났다."
+    },
+    {
+      "id": "X-A-B1",
+      "stage": "성년기",
+      "job": "common",
+      "kind": "badluck",
+      "name": "전세 사기",
+      "effects": { "money": "-많이" },
+      "stat": "지력",
+      "text": "집주인과 연락이 두절되었다..."
+    },
+    {
+      "id": "X-A-B2",
+      "stage": "성년기",
+      "job": "common",
+      "kind": "badluck",
+      "name": "교통사고",
+      "effects": { "money": "-조금", "happiness": "-조금" },
+      "stat": "센스",
+      "text": "갑작스러운 접촉 사고로 수리비가 들었다."
+    },
+    {
+      "id": "X-A-B3",
+      "stage": "성년기",
+      "job": "common",
+      "kind": "badluck",
+      "name": "번아웃",
+      "effects": { "happiness": "-많이" },
+      "stat": "체력",
+      "text": "아무것도 하기 싫고 무기력하다."
+    },
+
+    {
+      "id": "X-M-L1",
+      "stage": "중년기",
+      "job": "common",
+      "kind": "luck",
+      "name": "승진",
+      "effects": { "happiness": "+조금" },
+      "special": "promote",
+      "text": "노력을 인정받아 한 단계 올라섰다!"
+    },
+    {
+      "id": "X-M-L2",
+      "stage": "중년기",
+      "job": "common",
+      "kind": "luck",
+      "name": "결혼",
+      "effects": { "happiness": "+많이" },
+      "special": "marry",
+      "text": "평생 내 편이 생겼다."
+    },
+    {
+      "id": "X-M-L3",
+      "stage": "중년기",
+      "job": "common",
+      "kind": "luck",
+      "name": "출산",
+      "effects": { "happiness": "+많이" },
+      "special": "birth",
+      "text": "세상에서 가장 소중한 가족이 태어났다."
+    },
+    {
+      "id": "X-M-B1",
+      "stage": "중년기",
+      "job": "common",
+      "kind": "badluck",
+      "name": "전세 사기",
+      "effects": { "money": "-많이" },
+      "stat": "지력",
+      "text": "집주인과 연락이 두절되었다..."
+    },
+    {
+      "id": "X-M-B2",
+      "stage": "중년기",
+      "job": "common",
+      "kind": "badluck",
+      "name": "교통사고",
+      "effects": { "money": "-조금", "happiness": "-조금" },
+      "stat": "센스",
+      "text": "갑작스러운 접촉 사고로 수리비가 들었다."
+    },
+    {
+      "id": "X-M-B3",
+      "stage": "중년기",
+      "job": "common",
+      "kind": "badluck",
+      "name": "번아웃",
+      "effects": { "happiness": "-많이" },
+      "stat": "체력",
+      "text": "아무것도 하기 싫고 무기력하다."
+    },
+
+    {
+      "id": "D-A-L1",
+      "stage": "성년기",
+      "job": "doctor",
+      "kind": "luck",
+      "name": "전문의 시험 합격",
+      "effects": { "happiness": "+많이", "지력": "+조금" },
+      "text": "레지던트 4년을 버틴 보람이 있다!"
+    },
+    {
+      "id": "D-A-L2",
+      "stage": "성년기",
+      "job": "doctor",
+      "kind": "luck",
+      "name": "당직 수당 두둑",
+      "effects": { "money": "+적당히" },
+      "text": "주말 당직을 몰아 섰더니 통장이 든든하다."
+    },
+    {
+      "id": "D-A-L3",
+      "stage": "성년기",
+      "job": "doctor",
+      "kind": "luck",
+      "name": "학회 우수발표상",
+      "effects": { "money": "+조금", "지력": "+적당히" },
+      "text": "국제 학회에서 발표상을 받았다."
     },
     {
       "id": "D-A-B1",
@@ -19,23 +415,616 @@
       "job": "doctor",
       "kind": "badluck",
       "name": "36시간 연속 당직",
-      "effects": {
-        "happiness": "-적당히"
-      },
+      "effects": { "happiness": "-적당히" },
       "stat": "체력",
       "text": "눈 뜨고 자는 법을 터득했다..."
     },
     {
-      "id": "X-L1",
+      "id": "D-A-B2",
       "stage": "성년기",
-      "job": "common",
+      "job": "doctor",
+      "kind": "badluck",
+      "name": "보호자 민원",
+      "effects": { "happiness": "-조금" },
+      "stat": "센스",
+      "text": "설명이 불친절했다는 민원이 들어왔다."
+    },
+    {
+      "id": "D-A-B3",
+      "stage": "성년기",
+      "job": "doctor",
+      "kind": "badluck",
+      "name": "의료 분쟁",
+      "effects": { "money": "-많이" },
+      "stat": "지력",
+      "text": "합의금과 변호사 비용이 나갔다."
+    },
+    {
+      "id": "D-M-L1",
+      "stage": "중년기",
+      "job": "doctor",
       "kind": "luck",
-      "name": "결혼",
-      "effects": {
-        "happiness": "+많이"
-      },
-      "special": "marry",
-      "text": "평생 내 편이 생겼다."
+      "name": "개원 대박",
+      "effects": { "money": "+많이" },
+      "text": "동네에 '명의'로 입소문이 났다."
+    },
+    {
+      "id": "D-M-L2",
+      "stage": "중년기",
+      "job": "doctor",
+      "kind": "luck",
+      "name": "건강 프로그램 출연",
+      "effects": { "money": "+조금", "happiness": "+적당히" },
+      "text": "TV에 나오니 부모님이 제일 좋아하신다."
+    },
+    {
+      "id": "D-M-L3",
+      "stage": "중년기",
+      "job": "doctor",
+      "kind": "luck",
+      "name": "대학병원 교수 임용",
+      "effects": { "happiness": "+적당히", "지력": "+조금" },
+      "text": "후배들이 '교수님'이라고 부른다."
+    },
+    {
+      "id": "D-M-B1",
+      "stage": "중년기",
+      "job": "doctor",
+      "kind": "badluck",
+      "name": "과로로 쓰러짐",
+      "effects": { "happiness": "-적당히" },
+      "stat": "체력",
+      "special": "rest",
+      "text": "의사도 환자가 될 수 있다. 1턴 쉰다."
+    },
+    {
+      "id": "D-M-B2",
+      "stage": "중년기",
+      "job": "doctor",
+      "kind": "badluck",
+      "name": "병원 리모델링",
+      "effects": { "money": "-적당히" },
+      "stat": "센스",
+      "text": "인테리어 견적이 예상의 두 배가 나왔다."
+    },
+    {
+      "id": "D-M-B3",
+      "stage": "중년기",
+      "job": "doctor",
+      "kind": "badluck",
+      "name": "의료장비 고장",
+      "effects": { "money": "-조금" },
+      "stat": "지력",
+      "text": "MRI가 멈췄다. 수리비 청구서 도착."
+    },
+
+    {
+      "id": "B-A-L1",
+      "stage": "성년기",
+      "job": "business",
+      "kind": "luck",
+      "name": "창업 아이템 대박",
+      "effects": { "money": "+많이" },
+      "text": "만든 앱이 앱스토어 1위에 올랐다!"
+    },
+    {
+      "id": "B-A-L2",
+      "stage": "성년기",
+      "job": "business",
+      "kind": "luck",
+      "name": "투자 유치 성공",
+      "effects": { "money": "+적당히", "센스": "+조금" },
+      "text": "엔젤 투자자가 손을 내밀었다."
+    },
+    {
+      "id": "B-A-L3",
+      "stage": "성년기",
+      "job": "business",
+      "kind": "luck",
+      "name": "인맥 네트워킹",
+      "effects": { "happiness": "+조금", "센스": "+적당히" },
+      "text": "모임에서 귀인을 만났다."
+    },
+    {
+      "id": "B-A-B1",
+      "stage": "성년기",
+      "job": "business",
+      "kind": "badluck",
+      "name": "첫 사업 폐업",
+      "effects": { "money": "-많이" },
+      "stat": "센스",
+      "text": "비싼 수업료를 냈다고 생각하자..."
+    },
+    {
+      "id": "B-A-B2",
+      "stage": "성년기",
+      "job": "business",
+      "kind": "badluck",
+      "name": "핵심 직원 퇴사",
+      "effects": { "happiness": "-적당히" },
+      "stat": "체력",
+      "text": "모든 일이 나한테 몰렸다."
+    },
+    {
+      "id": "B-A-B3",
+      "stage": "성년기",
+      "job": "business",
+      "kind": "badluck",
+      "name": "거래처 대금 미지급",
+      "effects": { "money": "-적당히" },
+      "stat": "지력",
+      "text": "계약서를 꼼꼼히 볼걸..."
+    },
+    {
+      "id": "B-M-L1",
+      "stage": "중년기",
+      "job": "business",
+      "kind": "luck",
+      "name": "회사 상장",
+      "effects": { "money": "+많이", "happiness": "+조금" },
+      "text": "상장 기념 종을 직접 울렸다!"
+    },
+    {
+      "id": "B-M-L2",
+      "stage": "중년기",
+      "job": "business",
+      "kind": "luck",
+      "name": "해외 진출 성공",
+      "effects": { "money": "+적당히", "센스": "+조금" },
+      "text": "수출 계약서에 사인했다."
+    },
+    {
+      "id": "B-M-L3",
+      "stage": "중년기",
+      "job": "business",
+      "kind": "luck",
+      "name": "올해의 기업인상",
+      "effects": { "happiness": "+적당히" },
+      "text": "신문 1면에 내 얼굴이 실렸다."
+    },
+    {
+      "id": "B-M-B1",
+      "stage": "중년기",
+      "job": "business",
+      "kind": "badluck",
+      "name": "경기 불황",
+      "effects": { "money": "-많이" },
+      "stat": "센스",
+      "text": "매출이 반토막 났다."
+    },
+    {
+      "id": "B-M-B2",
+      "stage": "중년기",
+      "job": "business",
+      "kind": "badluck",
+      "name": "세무조사",
+      "effects": { "money": "-적당히" },
+      "stat": "지력",
+      "text": "장부를 전부 들고 오라고 한다."
+    },
+    {
+      "id": "B-M-B3",
+      "stage": "중년기",
+      "job": "business",
+      "kind": "badluck",
+      "name": "접대 술자리 연속",
+      "effects": { "happiness": "-조금" },
+      "stat": "체력",
+      "text": "간이 비명을 지른다."
+    },
+
+    {
+      "id": "C-A-L1",
+      "stage": "성년기",
+      "job": "civil",
+      "kind": "luck",
+      "name": "칼퇴 보장",
+      "effects": { "happiness": "+적당히" },
+      "text": "6시 땡! 저녁이 있는 삶."
+    },
+    {
+      "id": "C-A-L2",
+      "stage": "성년기",
+      "job": "civil",
+      "kind": "luck",
+      "name": "성과 상여금",
+      "effects": { "money": "+적당히" },
+      "text": "올해 성과 평가 S등급!"
+    },
+    {
+      "id": "C-A-L3",
+      "stage": "성년기",
+      "job": "civil",
+      "kind": "luck",
+      "name": "연수원 교육",
+      "effects": { "happiness": "+조금", "지력": "+적당히" },
+      "text": "공짜로 배우는 건 언제나 좋다."
+    },
+    {
+      "id": "C-A-B1",
+      "stage": "성년기",
+      "job": "civil",
+      "kind": "badluck",
+      "name": "악성 민원",
+      "effects": { "happiness": "-적당히" },
+      "stat": "센스",
+      "text": "같은 민원이 30번째 들어왔다."
+    },
+    {
+      "id": "C-A-B2",
+      "stage": "성년기",
+      "job": "civil",
+      "kind": "badluck",
+      "name": "경조사비 폭탄",
+      "effects": { "money": "-조금" },
+      "stat": "지력",
+      "text": "결혼 시즌, 축의금만 벌써 몇 번째..."
+    },
+    {
+      "id": "C-A-B3",
+      "stage": "성년기",
+      "job": "civil",
+      "kind": "badluck",
+      "name": "재난 비상근무",
+      "effects": { "happiness": "-조금" },
+      "stat": "체력",
+      "text": "태풍 때문에 주말에도 출근했다."
+    },
+    {
+      "id": "C-M-L1",
+      "stage": "중년기",
+      "job": "civil",
+      "kind": "luck",
+      "name": "관사 입주",
+      "effects": { "money": "+적당히" },
+      "text": "관사에 들어가 집세를 아꼈다."
+    },
+    {
+      "id": "C-M-L2",
+      "stage": "중년기",
+      "job": "civil",
+      "kind": "luck",
+      "name": "모범 공무원 표창",
+      "effects": { "happiness": "+적당히" },
+      "text": "장관 표창을 받았다."
+    },
+    {
+      "id": "C-M-L3",
+      "stage": "중년기",
+      "job": "civil",
+      "kind": "luck",
+      "name": "해외 파견 근무",
+      "effects": { "happiness": "+조금", "센스": "+적당히" },
+      "text": "가족과 함께 3년간 해외 생활."
+    },
+    {
+      "id": "C-M-B1",
+      "stage": "중년기",
+      "job": "civil",
+      "kind": "badluck",
+      "name": "순환 보직",
+      "effects": { "happiness": "-조금" },
+      "stat": "센스",
+      "text": "익숙해질 만하니 또 부서 이동."
+    },
+    {
+      "id": "C-M-B2",
+      "stage": "중년기",
+      "job": "civil",
+      "kind": "badluck",
+      "name": "국정감사 시즌",
+      "effects": { "happiness": "-적당히" },
+      "stat": "체력",
+      "text": "자료를 만들다 밤을 새웠다."
+    },
+    {
+      "id": "C-M-B3",
+      "stage": "중년기",
+      "job": "civil",
+      "kind": "badluck",
+      "name": "감사 지적",
+      "effects": { "money": "-조금" },
+      "stat": "지력",
+      "text": "실수 하나로 성과급이 깎였다."
+    },
+
+    {
+      "id": "F-A-L1",
+      "stage": "성년기",
+      "job": "freelancer",
+      "kind": "luck",
+      "name": "대형 프로젝트 수주",
+      "effects": { "money": "+적당히" },
+      "text": "한 번에 6개월치 일감이 들어왔다."
+    },
+    {
+      "id": "F-A-L2",
+      "stage": "성년기",
+      "job": "freelancer",
+      "kind": "luck",
+      "name": "출근 없는 아침",
+      "effects": { "happiness": "+적당히" },
+      "text": "알람 없이 일어나 카페로 출근."
+    },
+    {
+      "id": "F-A-L3",
+      "stage": "성년기",
+      "job": "freelancer",
+      "kind": "luck",
+      "name": "포트폴리오 입소문",
+      "effects": { "money": "+조금", "센스": "+적당히" },
+      "text": "소개로 연락이 계속 온다."
+    },
+    {
+      "id": "F-A-B1",
+      "stage": "성년기",
+      "job": "freelancer",
+      "kind": "badluck",
+      "name": "클라이언트 잠수",
+      "effects": { "money": "-적당히" },
+      "stat": "지력",
+      "text": "잔금 받기 전에 연락이 끊겼다."
+    },
+    {
+      "id": "F-A-B2",
+      "stage": "성년기",
+      "job": "freelancer",
+      "kind": "badluck",
+      "name": "무한 수정 요청",
+      "effects": { "happiness": "-적당히" },
+      "stat": "체력",
+      "text": "최종_진짜최종_이게진짜최종.psd"
+    },
+    {
+      "id": "F-A-B3",
+      "stage": "성년기",
+      "job": "freelancer",
+      "kind": "badluck",
+      "name": "일감 보릿고개",
+      "effects": { "money": "-조금" },
+      "stat": "센스",
+      "text": "이번 달 입금 0원."
+    },
+    {
+      "id": "F-M-L1",
+      "stage": "중년기",
+      "job": "freelancer",
+      "kind": "luck",
+      "name": "1인 기업 성공",
+      "effects": { "money": "+적당히", "happiness": "+조금" },
+      "text": "내 이름이 곧 브랜드가 됐다."
+    },
+    {
+      "id": "F-M-L2",
+      "stage": "중년기",
+      "job": "freelancer",
+      "kind": "luck",
+      "name": "디지털 노마드",
+      "effects": { "happiness": "+많이" },
+      "text": "발리에서 한 달 살며 일했다."
+    },
+    {
+      "id": "F-M-L3",
+      "stage": "중년기",
+      "job": "freelancer",
+      "kind": "luck",
+      "name": "강연 섭외",
+      "effects": { "money": "+조금", "센스": "+조금" },
+      "text": "후배들 앞에서 노하우를 나눴다."
+    },
+    {
+      "id": "F-M-B1",
+      "stage": "중년기",
+      "job": "freelancer",
+      "kind": "badluck",
+      "name": "일감 절벽",
+      "effects": { "money": "-적당히" },
+      "stat": "센스",
+      "text": "업계 단가가 반토막 났다."
+    },
+    {
+      "id": "F-M-B2",
+      "stage": "중년기",
+      "job": "freelancer",
+      "kind": "badluck",
+      "name": "거북목·허리디스크",
+      "effects": { "happiness": "-적당히" },
+      "stat": "체력",
+      "text": "의자에 너무 오래 앉아 있었다."
+    },
+    {
+      "id": "F-M-B3",
+      "stage": "중년기",
+      "job": "freelancer",
+      "kind": "badluck",
+      "name": "AI에게 일감 뺏김",
+      "effects": { "money": "-조금" },
+      "stat": "지력",
+      "text": "AI가 내 일을 10초 만에 끝냈다."
+    },
+
+    {
+      "id": "A-A-L1",
+      "stage": "성년기",
+      "job": "artist",
+      "kind": "luck",
+      "name": "첫 개인전",
+      "effects": { "happiness": "+많이" },
+      "text": "내 이름을 건 첫 전시회!"
+    },
+    {
+      "id": "A-A-L2",
+      "stage": "성년기",
+      "job": "artist",
+      "kind": "luck",
+      "name": "공모전 대상",
+      "effects": { "money": "+적당히", "센스": "+조금" },
+      "text": "상금과 함께 이름이 알려졌다."
+    },
+    {
+      "id": "A-A-L3",
+      "stage": "성년기",
+      "job": "artist",
+      "kind": "luck",
+      "name": "SNS 작품 바이럴",
+      "effects": { "happiness": "+적당히", "센스": "+조금" },
+      "text": "작업 영상 조회수 100만 돌파!"
+    },
+    {
+      "id": "A-A-B1",
+      "stage": "성년기",
+      "job": "artist",
+      "kind": "badluck",
+      "name": "작업실 월세 폭탄",
+      "effects": { "money": "-적당히" },
+      "stat": "지력",
+      "text": "건물주가 월세를 올렸다."
+    },
+    {
+      "id": "A-A-B2",
+      "stage": "성년기",
+      "job": "artist",
+      "kind": "badluck",
+      "name": "창작 슬럼프",
+      "effects": { "happiness": "-많이" },
+      "stat": "센스",
+      "text": "몇 달째 한 장도 못 그렸다."
+    },
+    {
+      "id": "A-A-B3",
+      "stage": "성년기",
+      "job": "artist",
+      "kind": "badluck",
+      "name": "밤샘 작업 몸살",
+      "effects": { "happiness": "-조금" },
+      "stat": "체력",
+      "text": "마감 3일 밤샘의 대가."
+    },
+    {
+      "id": "A-M-L1",
+      "stage": "중년기",
+      "job": "artist",
+      "kind": "luck",
+      "name": "경매 대박",
+      "effects": { "money": "+많이" },
+      "text": "무명 시절 작품이 고가에 낙찰됐다!"
+    },
+    {
+      "id": "A-M-L2",
+      "stage": "중년기",
+      "job": "artist",
+      "kind": "luck",
+      "name": "회고전 개최",
+      "effects": { "happiness": "+많이" },
+      "text": "20년 작품 인생을 돌아보는 전시."
+    },
+    {
+      "id": "A-M-L3",
+      "stage": "중년기",
+      "job": "artist",
+      "kind": "luck",
+      "name": "대학 출강",
+      "effects": { "money": "+조금", "지력": "+조금" },
+      "text": "교단에서 후배들을 가르친다."
+    },
+    {
+      "id": "A-M-B1",
+      "stage": "중년기",
+      "job": "artist",
+      "kind": "badluck",
+      "name": "표절 시비",
+      "effects": { "happiness": "-적당히" },
+      "stat": "센스",
+      "text": "억울하지만 해명하느라 지쳤다."
+    },
+    {
+      "id": "A-M-B2",
+      "stage": "중년기",
+      "job": "artist",
+      "kind": "badluck",
+      "name": "갤러리 계약 해지",
+      "effects": { "money": "-적당히" },
+      "stat": "지력",
+      "text": "위약금까지 물게 됐다."
+    },
+    {
+      "id": "A-M-B3",
+      "stage": "중년기",
+      "job": "artist",
+      "kind": "badluck",
+      "name": "손목 터널 증후군",
+      "effects": { "happiness": "-조금" },
+      "stat": "체력",
+      "text": "붓을 잡기가 힘들다."
+    },
+
+    {
+      "id": "O-L1",
+      "stage": "노년기",
+      "kind": "luck",
+      "name": "취미 생활",
+      "effects": { "happiness": "+조금" },
+      "text": "새로운 취미에 푹 빠졌다."
+    },
+    {
+      "id": "O-L2",
+      "stage": "노년기",
+      "kind": "luck",
+      "name": "반려동물 입양",
+      "effects": { "happiness": "+적당히" },
+      "text": "귀여운 반려동물과 함께하는 하루가 즐겁다."
+    },
+    {
+      "id": "O-L3",
+      "stage": "노년기",
+      "kind": "luck",
+      "name": "트로트 가수 콘서트",
+      "effects": { "happiness": "+적당히" },
+      "text": "응원봉을 흔들며 신나게 노래를 따라 불렀다."
+    },
+    {
+      "id": "O-L4",
+      "stage": "노년기",
+      "kind": "luck",
+      "name": "자녀가 용돈을 보냈다",
+      "effects": { "money": "+적당히" },
+      "text": "다 큰 자녀가 두둑한 용돈을 보내 왔다."
+    },
+    {
+      "id": "O-B1",
+      "stage": "노년기",
+      "kind": "badluck",
+      "name": "오랜 친구와의 이별",
+      "effects": { "happiness": "-적당히" },
+      "stat": "센스",
+      "text": "함께 늙어 가던 친구를 떠나보냈다."
+    },
+    {
+      "id": "O-B2",
+      "stage": "노년기",
+      "kind": "badluck",
+      "name": "틀니를 잃어버렸다",
+      "effects": { "happiness": "-조금" },
+      "stat": "지력",
+      "text": "식사 시간이 영 불편해졌다."
+    },
+    {
+      "id": "O-B3",
+      "stage": "노년기",
+      "kind": "badluck",
+      "name": "큰 병으로 입원",
+      "effects": { "money": "-적당히" },
+      "stat": "체력",
+      "text": "건강이 최고라는 말을 실감했다."
+    },
+    {
+      "id": "O-B4",
+      "stage": "노년기",
+      "kind": "badluck",
+      "name": "잔병치레",
+      "effects": { "money": "-조금" },
+      "stat": "체력",
+      "text": "병원과 약국을 자주 드나들게 됐다."
     }
   ]
 }

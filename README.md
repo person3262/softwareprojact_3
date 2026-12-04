@@ -9,7 +9,7 @@ Python + PyQt5, 2인 팀 (팀장: View·Input·NPC / 팀원: Model·Controller·
 pip install -r requirements.txt
 python run_demo.py              # 데모: 팀장 모듈 + 가짜 Model (빠른 모드, 단계마다 1바퀴)
 python run_demo.py --full       # 데모: 규칙대로 7바퀴
-python main.py                  # 진짜 게임 (팀원 Controller·Model 완성 후)
+python main.py                  # 진짜 게임 (--quick: 발표용 빠른 모드, 단계마다 1바퀴)
 python tools/ui_gallery.py      # 모든 창을 예시 데이터로 하나씩 띄워 보기 (--save 폴더 → PNG 저장)
 python -m unittest discover tests   # 테스트 (화면 없이 돌아감)
 ```
@@ -24,12 +24,12 @@ python -m unittest discover tests   # 테스트 (화면 없이 돌아감)
 | `common/` | 공용 | 완성 | `constants.py` 공용 숫자, `adapter.py` Model 값 → 화면용 값 |
 | `dev_stub/` | 팀장 | 완성 | 가짜 Model·Controller (데모·테스트용 대역, 최종 제출에서는 빼도 됨) |
 | `tools/` | 팀장 | 완성 | `ui_gallery.py` 화면 모음 |
-| `model/` | 팀원 | 뼈대 | Player, Tile, Board, Dice, Company, GameState, `rules/` 규칙 함수 (사업가는 예시 구현) |
-| `controller/` | 팀원 | 뼈대 | GameController: 한 턴의 순서 8단계 |
-| `data/` | 팀원 | 예시만 | 게임 수치 JSON 13개 (각 파일에 예시 1~2개, 나머지는 규칙 문서 표를 옮겨 넣기) |
-| `tests/` | 둘 다 | | `test_model.py`는 팀원용 (구현하면 `@skip` 지우기), 나머지는 팀장 모듈 |
+| `model/` | 팀원 | 완성 | Player, Tile, Board, Dice, Company, GameState, `rules/` 규칙 함수 |
+| `controller/` | 팀원 | 완성 | GameController: 한 턴의 순서 8단계 |
+| `data/` | 팀원 | 완성 | 게임 수치 JSON 13개 (이벤트 109개, 국가고시 25문제, 의뢰 8장 등 규칙 문서 표 그대로) |
+| `tests/` | 둘 다 | | `test_real_game.py` 진짜 Controller·Model로 한 판 끝까지, `test_rules_doc.py` 규칙 문서 예시 숫자, `test_model.py` 팀원 Model, 나머지는 팀장 모듈 |
 
-뼈대 파일의 `TODO(팀원)` 자리를 채우면 된다. 함수 안의 설명(docstring)에 규칙 문서의 어느 부분인지 적어 두었다.
+함수 안의 설명(docstring)에 규칙 문서의 어느 부분인지 적어 두었다. 데이터 모양이나 규칙을 바꾸면 `python -m unittest discover tests`로 먼저 확인한다.
 
 ## 문서
 

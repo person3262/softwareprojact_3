@@ -10,4 +10,4 @@ class Dice:
 
     def roll(self) -> tuple:
         """(d1, d2) — 각각 1~6"""
-        raise NotImplementedError("TODO(팀원)")
+        return self.rng.randint(1, 6), self.rng.randint(1, 6)

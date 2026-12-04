@@ -14,7 +14,17 @@ class Company:
 
     def ratio_x10(self, dice_sum: int) -> int:
         """주사위 합 → 배율 × 10"""
-        raise NotImplementedError("TODO(팀원)")
+        if dice_sum <= 3:
+            idx = 0
+        elif dice_sum <= 5:
+            idx = 1
+        elif dice_sum <= 8:
+            idx = 2
+        elif dice_sum <= 10:
+            idx = 3
+        else:
+            idx = 4
+        return int(self.ratios_x10[idx])
 
 
 class Investment:

@@ -44,6 +44,29 @@ class TestChoices(unittest.TestCase):
         p = player(player_job={"id": "civil", "name": "공무원"}, player_stats={"지력": 50, "체력": 30, "센스": 30})
         self.assertIsNone(npc().ask_job(p, D.JOBS, allow_keep=True))
 
+    def test_shop_aims_at_reachable_job(self):
+        """직업 전 상점: 닿을 수 있는 직업 중 가장 좋은 것을 목표로 삼는다 (실제 data/ 수치)"""
+        import json
+        import os
+        from model.player import Player
+        from model.rules.shop import items_for
+        data = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
+        jobs = json.load(open(os.path.join(data, "jobs.json"), encoding="utf-8"))["jobs"]
+        shop = json.load(open(os.path.join(data, "shop.json"), encoding="utf-8"))
+        scale = json.load(open(os.path.join(data, "scale.json"), encoding="utf-8"))
+        nerd = Player(0, "가", {"name": "범생이", "stats": {"지력": 55, "체력": 30, "센스": 35}}, is_npc=True)
+        items = items_for(nerd, shop, scale)
+        pick = npc().ask_shop(nerd, items, jobs)
+        self.assertEqual(items[pick]["id"], "academy")                    # 지력 5 모자란 의사를 노린다
+        jock = Player(1, "나", {"name": "운동부", "stats": {"지력": 25, "체력": 55, "센스": 40}}, is_npc=True)
+        self.assertIsNone(npc().ask_shop(jock, items_for(jock, shop, scale), jobs))   # 이미 사업가 조건이 된다
+
+    def test_passed_doctor_keeps_job(self):
+        """합격한 의사는 직업 변경권이 있어도 공무원·프리랜서로 바꾸지 않는다 (재수 비용은 이미 치렀다)"""
+        p = player(player_job={"id": "doctor", "name": "의사"}, job_state="employed",
+                   player_stats={"지력": 62, "체력": 30, "센스": 35})
+        self.assertIsNone(npc().ask_job(p, D.JOBS, exclude=("doctor",), allow_keep=True))
+
     def test_invest_by_rank(self):
         companies = D.COMPANIES
         me = player(player_id=0, player_money=2500)

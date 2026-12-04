@@ -121,7 +121,9 @@ class EventDialog(BaseDialog):
             note.setStyleSheet(f"color: {style.darker(style.POOL, 140)}; font-size: 12px; font-weight: bold;")
             self.body.addWidget(note)
         for line in e.lines:
-            self.body.addWidget(QLabel(line))
+            text = QLabel(line)
+            text.setWordWrap(True)               # 긴 설명 줄이 카드 밖으로 잘리지 않게
+            self.body.addWidget(text)
         if e.skip_turns:
             self.body.addWidget(QLabel(f"<b style='color:{style.BAD}'>다음 턴 {e.skip_turns}번 쉽니다.</b>"))
 

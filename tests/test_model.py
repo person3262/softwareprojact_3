@@ -27,10 +27,11 @@ class TestBusinessExample(unittest.TestCase):
         self.by_id = {b["id"]: b for b in self.data["businesses"]}
 
     def test_story_from_rules_doc(self):
-        """하늘: NFT 유행일 때 합 9 + 3 = 12 대박(+3,500만원), 스마트스토어 유행일 때 합 5 - 1 = 4 적자(-800만원)"""
+        """하늘: NFT 유행일 때 합 9 + 3 = 12 대박(+3,150만원), 스마트스토어 유행일 때 합 5 - 1 = 4 적자(-720만원)
+        (밸런스 조정으로 사업가 실적표의 돈을 모두 ×0.9)"""
         nft = self.by_id["nft"]
-        self.assertEqual(business.performance(nft, 9, "nft")["money"], 3500)
-        self.assertEqual(business.performance(nft, 5, "store")["money"], -800)
+        self.assertEqual(business.performance(nft, 9, "nft")["money"], 3150)
+        self.assertEqual(business.performance(nft, 5, "store")["money"], -720)
 
     def test_no_trend_probabilities(self):
         """유행 보정이 없을 때 적자 6 · 보통 20 · 호황 9 · 대박 1 (36가지 중)"""
@@ -45,7 +46,7 @@ class TestBusinessExample(unittest.TestCase):
         self.assertIn("라운드 남음", trend.label())
 
 
-@unittest.skip("TODO(팀원): model/rules 구현 후 이 줄을 지운다")
+#@unittest.skip("TODO(팀원): model/rules 구현 후 이 줄을 지운다")
 class TestRules(unittest.TestCase):
     def test_scale(self):
         from model.rules.scale import value
@@ -77,6 +78,56 @@ class TestRules(unittest.TestCase):
         from model.rules.score import ranking
         # TODO(팀원): 총점이 같으면 돈이 많은 사람이 앞
 
+class TestModelBase(unittest.TestCase):
+    """지금까지 구현한 기본 Model 클래스(DataLoader, Player, Tile, Board, Dice, Company) 테스트"""
 
+    def test_data_loader(self):
+        from model.data_loader import load_all
+        data = load_all()
+        self.assertIn("settings", data)
+        self.assertIn("board", data)
+        self.assertIn("jobs", data)
+
+    def test_player(self):
+        from model.player import Player
+        # 범생이: 지력 오를 때 ×1.5 (정수 나눗셈), 최대 100 보정
+        nerd = Player(0, "철수", {"name": "범생이", "stats": {"지력": 55, "체력": 30, "센스": 35}})
+        self.assertEqual(nerd.add_stat("지력", 3), 4)       # 3 * 3 // 2 = 4
+        self.assertEqual(nerd.player_stats["지력"], 59)
+        self.assertEqual(nerd.add_stat("지력", 100), 41)    # 100 초과 방지
+        self.assertEqual(nerd.player_stats["지력"], 100)
+
+        # 감성러: 행복 오를 때 ×1.1, 내려갈 땐 그대로, 돈은 음수(빚) 허용
+        emo = Player(1, "영희", {"name": "감성러", "stats": {"지력": 35, "체력": 30, "센스": 55}})
+        self.assertEqual(emo.add_happiness(10), 11)         # 10 * 11 // 10 = 11
+        self.assertEqual(emo.add_happiness(-10), -10)
+        emo.add_money(-200)                                 # 100 - 200 = -100
+        self.assertEqual(emo.player_money, -100)
+
+    def test_board_and_tile(self):
+        from model.board import Board
+        from model.tile import make_tile
+        kinds = ["start"] + ["luck"] * 27
+        board = Board(kinds)
+
+        self.assertEqual(board.tile_at(0).tile_type, "start")
+        self.assertEqual(make_tile("rest").tile_name, "휴식")
+        self.assertEqual(board.move(0, 5), (5, False))
+        self.assertEqual(board.move(25, 3), (0, True))      # 출발 칸 정확히 도착 = 통과
+        self.assertEqual(board.move(26, 4), (2, True))
+
+    def test_dice_and_company(self):
+        import random
+        from model.dice import Dice
+        from model.company import Company
+
+        d1, d2 = Dice(random.Random(1)).roll()
+        self.assertTrue(1 <= d1 <= 6 and 1 <= d2 <= 6)
+
+        comp = Company("solid", "튼튼전자", "stable", [8, 9, 11, 13, 15])
+        self.assertEqual(comp.ratio_x10(2), 8)              # 2~3 구간
+        self.assertEqual(comp.ratio_x10(7), 11)             # 6~8 구간
+        self.assertEqual(comp.ratio_x10(12), 15)            # 11~12 구간
+        
 if __name__ == "__main__":
     unittest.main()
