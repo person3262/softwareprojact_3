@@ -59,8 +59,8 @@ class GameState:
                     name=row["name"],
                     character=char_data,
                     is_npc=bool(row.get("is_npc", False)),
-                    money=start_money,
-                    happiness=start_happiness,
+                    start_money=start_money,
+                    start_happiness=start_happiness,
                 )
             )
 

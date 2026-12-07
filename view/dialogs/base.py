@@ -185,8 +185,9 @@ class BaseDialog(QDialog):
             geo = host.geometry()
             self._target = QPoint(geo.center().x() - self.width() // 2, geo.center().y() - self.height() // 2)
             self.move(self._target)
-        self.setWindowOpacity(0.0)
-        self._entrance.start()
+        self.setWindowOpacity(1.0)
+        if self.after_show:
+            QTimer.singleShot(50, self._after_entrance)
         try:
             return super().exec_()
         finally:

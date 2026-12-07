@@ -12,12 +12,25 @@ def _is_business(job: dict) -> bool:
     return job.get("id") == "business" or job.get("name") == "사업가"
 
 
+def _income_per_step(job: dict) -> tuple:
+    """job dict에서 칸당 (돈, 행복)을 안전하게 꺼낸다. (dict 형태와 숫자 형태 모두 지원)"""
+    inc = job.get("income")
+    if isinstance(inc, dict):
+        per_money = int(inc.get("money", 0))
+        per_happy = int(inc.get("happiness", 0))
+    else:
+        per_money = int(inc if inc is not None else job.get("money_per_step", 0))
+        per_happy = int(job.get("happiness", job.get("happiness_per_step", 0)))
+    return per_money, per_happy
+
+
 def _pension_rate_pct(job: dict) -> int:
     """연금 비율(%) — 공무원은 80%, 나머지는 50%."""
-    if "pension_rate" in job:
-        rate = job["pension_rate"]
-        return int(rate * 100) if isinstance(rate, float) and rate <= 1 else int(rate)
-    if job.get("id") in ("civil_servant", "official") or job.get("name") == "공무원":
+    for key in ("pension_rate", "pension"):
+        if key in job and job[key] is not None:
+            rate = job[key]
+            return int(rate * 100) if isinstance(rate, float) and rate <= 1 else int(rate)
+    if job.get("id") in ("civil", "civil_servant", "official") or job.get("name") == "공무원":
         return 80
     return 50
 
@@ -31,8 +44,7 @@ def turn_income(player, steps: int) -> tuple:
     if _is_employed(player):
         job = player.player_job
         if not _is_business(job):
-            per_money = int(job.get("income", job.get("money_per_step", 0)))
-            per_happy = int(job.get("happiness", job.get("happiness_per_step", 0)))
+            per_money, per_happy = _income_per_step(job)
             money = per_money * int(steps)
             happiness = per_happy * int(steps)
 
@@ -69,6 +81,12 @@ def pension(player, steps: int, dice_sum: int = None) -> tuple:
         money = (raw_money * rate_pct) // 100 if raw_money >= 0 else -((abs(raw_money) * rate_pct) // 100)
         return money, 0
 
-    per_money = int(job.get("pension_income", job.get("income", job.get("money_per_step", 0))))
+    if "pension_income" in job and job["pension_income"] is not None:
+        per_money = int(job["pension_income"])
+        per_happy = 0
+    else:
+        per_money, per_happy = _income_per_step(job)
+
     money = (per_money * int(steps) * rate_pct) // 100
-    return money, 0
+    happy = (per_happy * int(steps) * rate_pct) // 100
+    return money, happy

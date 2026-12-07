@@ -1,6 +1,8 @@
 """
 model/rules/events.py  —  [팀원 담당] 행운·불행 이벤트 (규칙 문서: 이벤트)
 """
+import random
+
 from common.constants import STAGES
 from model.rules.scale import value as scale_value
 
@@ -73,7 +75,8 @@ def _resolve_amount(scale: dict, stage: str, key: str, raw) -> int:
         return 0
     if isinstance(raw, (int, float)):
         return int(raw)
-    return scale_value(scale, stage, key, str(raw))
+    lookup_key = "stat" if key in STAT_KEYS else key
+    return scale_value(scale, stage, lookup_key, str(raw))
 
 
 def apply_event(player, event: dict, scale: dict, multiplier: int = 1) -> dict:
@@ -85,16 +88,31 @@ def apply_event(player, event: dict, scale: dict, multiplier: int = 1) -> dict:
     kind = event.get("kind", event.get("type", "luck"))
     mult = int(multiplier)
 
-    base_money = _resolve_amount(scale_table, stage, "money", event.get("money")) * mult
-    base_happiness = _resolve_amount(scale_table, stage, "happiness", event.get("happiness")) * mult
+    effects = event.get("effects") if isinstance(event.get("effects"), dict) else {}
+
+    raw_money = event.get("money", effects.get("money"))
+    raw_happiness = event.get("happiness", effects.get("happiness"))
+
+    base_money = _resolve_amount(scale_table, stage, "money", raw_money) * mult
+    base_happiness = _resolve_amount(scale_table, stage, "happiness", raw_happiness) * mult
 
     raw_stats = {}
     for s in STAT_KEYS:
         val = event.get(s)
+        if val is None:
+            val = effects.get(s)
         if val is None and isinstance(event.get("stats"), dict):
             val = event["stats"].get(s)
+        if val is None and isinstance(effects.get("stats"), dict):
+            val = effects["stats"].get(s)
         if val is not None:
             raw_stats[s] = _resolve_amount(scale_table, stage, s, val) * mult
+
+    # 랜덤 능력치 상승/하락 처리
+    rand_stat_raw = event.get("random_stat", effects.get("random_stat"))
+    if rand_stat_raw is not None:
+        chosen = random.choice(STAT_KEYS)
+        raw_stats[chosen] = raw_stats.get(chosen, 0) + _resolve_amount(scale_table, stage, chosen, rand_stat_raw) * mult
 
     money_delta = base_money
     happy_delta = base_happiness
@@ -129,10 +147,20 @@ def apply_event(player, event: dict, scale: dict, multiplier: int = 1) -> dict:
         if amt:
             actual_stats[s] = player.add_stat(s, amt)
 
-    # 특수 효과 (쉬는 턴 등)
-    skip = int(event.get("skip_turns", 0))
+    # 특수 효과 (쉬는 턴, 결혼, 출산, 승진 등)
+    skip = int(event.get("skip_turns", effects.get("skip_turns", 0)) or 0)
+    special = event.get("special", effects.get("special"))
+    if special == "skip_turn" and skip == 0:
+        skip = 1
     if skip > 0:
         player.skip_turns += skip
+
+    if special == "marriage":
+        player.married = True
+    elif special == "child":
+        player.children += 1
+    elif special == "promotion" and player.income_bonus < 2:
+        player.income_bonus += 1
 
     result = {
         "kind": kind,

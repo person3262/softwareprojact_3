@@ -20,7 +20,8 @@ def _resolve_amount(scale: dict, stage: str, key: str, raw) -> int:
     if isinstance(raw, (int, float)):
         return int(raw)
     table = scale.get("scale", scale) if isinstance(scale, dict) else scale
-    return scale_value(table, stage, key, str(raw))
+    lookup_key = "stat" if key in STAT_KEYS else key
+    return scale_value(table, stage, lookup_key, str(raw))
 
 
 def _is_lecture_pass(item: dict) -> bool:
@@ -57,13 +58,18 @@ def items_for(player, shop: list, scale: dict) -> list:
         copied = dict(item)
         copied["price"] = abs(_resolve_amount(scale, stage, "money", item.get("price", 0)))
 
-        # stats dict 및 최상위 능력치 키 모두 대응
+        # stats dict, 최상위 능력치 키, 그리고 {"stat": "지력", "amount": "적당히"} 형태 모두 대응
         stats = {}
         if isinstance(item.get("stats"), dict):
             for k, v in item["stats"].items():
                 val = _resolve_amount(scale, stage, k, v)
                 if val:
                     stats[k] = val
+        if item.get("stat") and item.get("amount") is not None:
+            stat_name = item["stat"]
+            val = _resolve_amount(scale, stage, "stat", item["amount"])
+            if val:
+                stats[stat_name] = val
         for k in STAT_KEYS:
             if k in item and k not in stats:
                 val = _resolve_amount(scale, stage, k, item[k])
@@ -73,6 +79,9 @@ def items_for(player, shop: list, scale: dict) -> list:
 
         if "happiness" in item:
             copied["happiness"] = _resolve_amount(scale, stage, "happiness", item["happiness"])
+
+        if not copied.get("description") and stats:
+            copied["description"] = ", ".join(f"{k} +{v}" for k, v in stats.items())
 
         result.append(copied)
 
