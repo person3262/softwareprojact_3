@@ -53,7 +53,34 @@ def sample_events():
         "event_invest": {"kind": "invest", "name": "미래바이오 투자 결과", "money": 2400, "happiness": 20,
                          "lines": ["주사위 5 + 5 = 10 → ×1.6"]},
         "event_exam": {"kind": "exam", "name": "의대생이 됐다!", "description": "다음 턴부터 주사위를 굴릴 때마다 국가고시를 본다."},
+        "event_gift": {"kind": "gift", "name": "정민님 결혼식 축의금 +1,700만원", "description": "봉투 3개가 모였다.",
+                       "money": 1700, "lines": ["하늘: 조금만 (눈치 보인다) 200만원", "민지: 넉넉히 (인심 좋은 사람) 1,000만원",
+                                                "로봇: 적당히 500만원"]},
+        "event_report": {"kind": "golden_key", "name": "황금열쇠: 익명 제보", "happiness": 20,
+                         "description": "누군가 하늘님을 세무서에 익명 제보했다. 장부를 전부 들고 오라고 한다.",
+                         "lines": ["하늘: 돈 -500만원"]},
     }
+
+
+def sample_graph():
+    """결과 화면 '인생 그래프' 예시 (21라운드)"""
+    rounds = list(range(0, 22))
+    shapes = [(520, 0.9), (610, 1.3), (300, 0.6), (430, 1.0)]
+    scores = [[int(100 + base * r ** curve * (1 + 0.15 * ((r * (k + 3)) % 5 - 2) / 2)) for k, (base, curve) in
+               enumerate(shapes)] for r in rounds]
+    return {"names": ["정민", "하늘", "민지", "로봇"], "rounds": rounds, "scores": scores}
+
+
+SAMPLE_TITLES = {"정민": [("삼수의 아이콘", "국가고시 3번 도전"), ("투자의 신", "투자로 2,300만원 벌었다")],
+                 "하늘": [("돈은 많은데…", "돈은 1등, 행복은 꼴찌"), ("단톡방 빌런", "단톡방 박제 2번")],
+                 "민지": [("행복 부자 통장 거지", "행복은 1등, 돈은 꼴찌"), ("인싸 하객", "축의금·돌잔치로 2,000만원 냈다")],
+                 "로봇": [("파란만장", "불행 카드 9장")]}
+
+
+def result_on(page: int, ranking):
+    dlg = ResultDialog(ranking, graph=sample_graph(), titles=SAMPLE_TITLES)
+    dlg.show_page(page)
+    return dlg
 
 
 def build_dialogs():
@@ -81,7 +108,14 @@ def build_dialogs():
                                         lambda cid, amount: validate_invest(cid, amount, 4200, [c["id"] for c in D.COMPANIES]))),
         ("choice", lambda: ChoiceDialog("지갑을 주웠다", "어떻게 할까?", ["가진다: 돈 +50만원, 행복 -1", "돌려준다: 돈 +30만원, 행복 +3"])),
         ("confirm", lambda: ConfirmDialog("황금열쇠", "불운→행운 변경권을 쓸까요?", "이번 이벤트: 의료 분쟁 (돈 -많이)", "쓸래요", "아껴 둘래요")),
-        ("result", lambda: ResultDialog(ranking)),
+        ("result", lambda: result_on(0, ranking)),
+        ("result_graph", lambda: result_on(1, ranking)),
+        ("result_titles", lambda: result_on(2, ranking)),
+        ("gift", lambda: ChoiceDialog("정민님 결혼식 축의금", "하늘님, 봉투에 얼마를 넣을까? 밥값은 해야 하는데…",
+                                      [{"name": "조금만 (눈치 보인다)", "money": -200, "happiness": -50},
+                                       {"name": "적당히", "money": -500},
+                                       {"name": "넉넉히 (인심 좋은 사람)", "money": -1000, "happiness": 50}],
+                                      primary=1)),
     ]
     for name, event in sample_events().items():
         dialogs.append((name, lambda e=event: EventDialog(e, "정민")))
@@ -141,7 +175,10 @@ def main() -> None:
         if save_dir:
             dlg.show()
             dlg.adjustSize()
-            app.processEvents()
+            if hasattr(dlg, "_fit_height"):          # 두 줄로 꺾이는 질문도 다 보이게
+                dlg._fit_height()
+            for _ in range(5):
+                app.processEvents()
             dlg.grab().save(os.path.join(save_dir, f"{i:02d}_{name}.png"))
             QDialog.done(dlg, 0)      # 작업실이 꽉 찬 창은 reject()가 경고를 띄우므로 바로 닫는다
             dlg.deleteLater()

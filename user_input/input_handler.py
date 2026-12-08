@@ -10,8 +10,9 @@ Input이 Controller에 값을 넘기는 두 가지 방법
   ① 시그널 (사용자가 먼저 행동하는 경우)
        roll_requested     : 주사위 버튼 클릭
        invest_requested   : 투자 버튼 클릭
-       end_turn_requested : '턴 마치기' 클릭 (투자 단계 끝)
+       end_turn_requested : '턴 마치기' 클릭 (내 차례 끝 → 다음 사람)
      버튼 켜기·끄기: lock() / unlock() / unlock_actions(can_invest)
+     키보드: Space·Enter = 큰 버튼(주사위 굴리기 / 턴 마치기)을 누른 것과 같다 (TURN_KEYS)
   ② 반환값 (Controller가 먼저 물어보는 경우, 창이 닫힐 때까지 기다림)
        run_setup()            → [{"name", "is_npc", "character_id"}] / None
        ask_job()              → 직업 id / None(지금 직업 유지)
@@ -31,9 +32,11 @@ Input이 Controller에 값을 넘기는 두 가지 방법
 """
 from __future__ import annotations
 
-from PyQt5.QtCore import QObject, pyqtSignal
+from PyQt5.QtCore import QObject, Qt, pyqtSignal
+from PyQt5.QtGui import QKeySequence
+from PyQt5.QtWidgets import QShortcut
 
-from common.constants import STUDIO_SIZE
+from common.constants import STUDIO_SIZE, GIFT_DEFAULT_CHOICE
 from common.adapter import (read_player, read_question, read_event, read_card, read_company, read_business,
                             read_job, meets_requirements, pick)
 from user_input.validators import (validate_setup, validate_invest, validate_switch, validate_exam_answer,
@@ -41,6 +44,8 @@ from user_input.validators import (validate_setup, validate_invest, validate_swi
 
 # 예전 import 경로 호환: from user_input.input_handler import validate_setup ...
 from user_input.validators import *   # noqa: F401,F403
+
+TURN_KEYS = (Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter)    # 큰 버튼 키 (Enter는 키보드 오른쪽 숫자판 Enter)
 
 
 class Input(QObject):
@@ -59,6 +64,14 @@ class Input(QObject):
         dice = window.dice_view
         dice.roll_button.clicked.connect(self._on_roll_clicked)
         dice.invest_button.clicked.connect(self._on_invest_clicked)
+
+        # 키보드: Space·Enter로 큰 버튼을 누른다. 메인 창이 앞에 있을 때만 (이벤트 창이 떠 있으면 그 창이 키를 받는다)
+        self.shortcuts = []
+        for key in TURN_KEYS:
+            shortcut = QShortcut(QKeySequence(key), window)
+            shortcut.setAutoRepeat(False)          # 키를 꾹 누르고 있어도 한 번만
+            shortcut.activated.connect(self._on_turn_key)
+            self.shortcuts.append(shortcut)
         self.lock()
 
     # ── 잠금: NPC 차례·말 이동 중에는 클릭을 막는다 ──────────────
@@ -76,8 +89,8 @@ class Input(QObject):
         self.window.set_roll_enabled(True)
 
     def unlock_actions(self, can_invest: bool = False) -> None:
-        """한 턴의 순서 7번(투자): '턴 마치기'와 투자 버튼을 켠다.
-        사용자가 투자를 마치고(또는 건너뛰고) '턴 마치기'를 누르면 end_turn_requested가 나간다."""
+        """사람 차례의 마지막(한 턴의 순서 7번): '턴 마치기'를 켠다. 투자 기회 턴이면 투자 버튼도 켠다.
+        사용자가 '턴 마치기'(또는 Space·Enter)를 누르면 end_turn_requested가 나간다 → 다음 사람."""
         self._locked = False
         self._set_end_mode(True)
         self.window.set_roll_enabled(True)
@@ -97,6 +110,13 @@ class Input(QObject):
         ending = self._end_mode
         self.lock()               # 한 번 누르면 잠금: 두 번 굴리기·이동 중 클릭 방지
         (self.end_turn_requested if ending else self.roll_requested).emit()
+
+    def _on_turn_key(self) -> None:
+        """Space·Enter: 큰 버튼(주사위 굴리기 / 턴 마치기)을 누른 것과 같다. NPC 차례·이동 중(잠김)에는 무시"""
+        button = self.window.dice_view.roll_button
+        if self._locked or not button.isEnabled():
+            return
+        button.animateClick()     # 버튼이 눌리는 모습을 보여 준 뒤 clicked → _on_roll_clicked
 
     def _on_invest_clicked(self) -> None:
         if self._locked:
@@ -221,6 +241,22 @@ class Input(QObject):
     def ask_choice(self, player, title: str, question: str, options):
         index = self.popup.ask_choice(title, question, options)
         return 0 if index is None else index
+
+    def ask_gift(self, player, title: str, question: str, options) -> int:
+        """축의금·돌잔치 봉투: 선택지 번호 (조금만 / 적당히 / 넉넉히). 창을 그냥 닫으면 '적당히'(1)
+        다른 사람 차례에 뜨기도 해서, 질문 앞에 내는 사람 이름을 붙인다. 예) '하늘님, 봉투에 얼마를 넣을까?'"""
+        default = min(GIFT_DEFAULT_CHOICE, len(options) - 1) if options else 0
+        index = self.popup.ask_choice(title, f"{read_player(player).name}님, {question}", options, primary=default)
+        if not isinstance(index, int) or not 0 <= index < len(options):
+            return default
+        return index
+
+    def ask_target(self, player, title: str, question: str, players) -> int:
+        """남을 겨냥하는 황금열쇠(단톡방 박제): 누구에게 쓸지 players의 번호. 창을 그냥 닫으면 첫 번째(총점 1등)"""
+        infos = [read_player(p) for p in players]
+        options = [f"{i.name} (총점 {i.score:,})" for i in infos]
+        index = self.popup.ask_choice(title, question, options)
+        return index if isinstance(index, int) and 0 <= index < len(options) else 0
 
     def ask_use_card(self, player, card, event=None) -> bool:
         """보관 중인 황금열쇠를 지금 쓸지. 예) 불행 칸에서 '불운→행운 변경권을 쓸까요?'"""

@@ -9,20 +9,24 @@ view/panel_view.py  —  PanelView: 오른쪽 상태창 (FR-02-04, FR-02-06, FR-
 """
 from __future__ import annotations
 
-from PyQt5.QtCore import Qt, QRectF, QPointF
-from PyQt5.QtGui import QPainter, QColor, QPen, QBrush
+from PyQt5.QtCore import Qt, QRectF, QPointF, QSize
+from PyQt5.QtGui import QPainter, QColor, QPen, QBrush, QFontMetrics
 from PyQt5.QtWidgets import (QFrame, QLabel, QVBoxLayout, QHBoxLayout, QWidget, QPlainTextEdit, QSizePolicy)
 
 from common.constants import STAT_NAMES, STUDIO_SIZE
 from common.adapter import read_player, PlayerInfo
 from view import style
-from view.widgets import chip, set_chip, StatBar, title, set_card_border, sticker_shadow, CountLabel
+from view.widgets import chip, set_chip, StatBar, set_card_border, sticker_shadow, CountLabel
 from view.painter_kit import FaceWidget, IconWidget, draw_crown
 from view.center_view import stage_text
 
 JOB_CHIP = ("#FFE3E7", "#B3263D")
 STAGE_CHIP = ("#E1F0FF", "#1F5F9E")
+STYLE_CHIP = ("#F0E8FF", "#6B3FC4")     # NPC 성격 칩 (NPC 칩과 같은 보라 계열, 연하게)
 MEDALS = {1: ("#FFD43B", "1"), 2: ("#DCE2F0", "2"), 3: ("#F4B07A", "3")}
+NAME_PX, NAME_MIN_PX = 23, 15     # 카드 이름 글씨 크기 (긴 이름은 줄인다)
+MONEY_PX, MONEY_LONG_PX = 24, 21  # 돈 글씨 크기. '3억 5,246만원'처럼 1억이 넘으면 줄여서 카드가 상태창을 넘지 않게 한다
+NAME_MAX_WIDTH = 116             # 이름이 차지할 수 있는 최대 폭(px). 넘으면 상태창 카드가 잘린다
 
 
 def income_text(info: PlayerInfo) -> str:
@@ -74,6 +78,25 @@ class Medal(QWidget):
         p.end()
 
 
+class NameLabel(QLabel):
+    """카드의 이름. 줄에 자리가 모자라면(NPC 칩 + 캐릭터 + '내 차례'가 함께 있을 때) 그릴 때만 '…'으로 줄인다.
+    그래서 이름이 아무리 길어도 카드가 상태창 폭을 넘지 않는다 (넘으면 상태창에 가로 스크롤바가 생겼다)."""
+    MIN_WIDTH = 40
+
+    def minimumSizeHint(self) -> QSize:
+        hint = super().minimumSizeHint()
+        return QSize(min(hint.width(), self.MIN_WIDTH), hint.height())
+
+    def paintEvent(self, event) -> None:
+        p = QPainter(self)
+        rect = self.contentsRect()
+        p.setFont(self.font())
+        p.setPen(QColor(style.INK))
+        p.drawText(rect, int(self.alignment() | Qt.AlignVCenter),
+                   self.fontMetrics().elidedText(self.text(), Qt.ElideRight, rect.width()))
+        p.end()
+
+
 class PlayerCard(QFrame):
     """플레이어 한 명의 정보 카드 (스티커)"""
 
@@ -87,18 +110,21 @@ class PlayerCard(QFrame):
         sticker_shadow(self, 4)
 
         self.face = FaceWidget(color=color_hex, size=54)
-        self.name = title("", 23, style.INK)
+        self.name = NameLabel("")
+        self.name.setFont(style.title_font(NAME_PX))
         self.npc_chip = chip("NPC", "#A66BFF", "white", bold=True)
         self.character = QLabel("")
         self.character.setStyleSheet(f"color: {style.TEXT_QUIET}; font-size: 12px;")
         self.medal = Medal()
         self.chip_job = chip("", *JOB_CHIP, bold=True)
         self.chip_stage = chip("", *STAGE_CHIP, bold=True)
+        self.style_chip = chip("", *STYLE_CHIP, bold=True)    # NPC 성격 (모험가·안정형·행복파): 둘째 줄에 둬야 첫 줄이 넘치지 않는다
+        self.style_chip.hide()
         self.turn_tag = chip("내 차례", color_hex, "white", bold=True, size=12)
         self.turn_tag.hide()
 
         self.money = CountLabel(style.format_money)
-        self.money.setFont(style.title_font(24))
+        self.money.setFont(style.title_font(MONEY_PX))
         self.happiness = CountLabel(lambda v: f"{v:,}")
         self.happiness.setFont(style.title_font(22))
         self.score = QLabel("")
@@ -124,6 +150,7 @@ class PlayerCard(QFrame):
         chips.setSpacing(5)
         chips.addWidget(self.chip_job)
         chips.addWidget(self.chip_stage)
+        chips.addWidget(self.style_chip)
         chips.addStretch(1)
         who = QVBoxLayout()
         who.setSpacing(2)
@@ -163,15 +190,36 @@ class PlayerCard(QFrame):
         layout.addLayout(foot)
         self.set_current(False)
 
+    def _fit_name(self, text: str, max_width: int = 0) -> None:
+        """이름은 10글자까지 된다. 카드가 상태창 폭을 넘지 않게 글씨를 줄이고(최소 15px), 그래도 길면 …으로 줄인다"""
+        max_width = max_width or NAME_MAX_WIDTH
+        if text == self.name.toolTip():
+            return
+        font = style.title_font(NAME_PX)
+        for px in range(NAME_PX, NAME_MIN_PX - 1, -1):
+            font = style.title_font(px)
+            if QFontMetrics(font).horizontalAdvance(text) <= max_width:
+                break
+        self.name.setFont(font)
+        self.name.setText(QFontMetrics(font).elidedText(text, Qt.ElideRight, max_width))
+        self.name.setToolTip(text)
+
     def update_info(self, info: PlayerInfo, rank: int) -> None:
         self.face.set_face(info.character, self.color_hex, info.is_npc)
-        self.name.setText(info.name)
+        self._fit_name(info.name)
         self.npc_chip.setVisible(info.is_npc)
+        has_style = info.is_npc and bool(info.npc_style)
+        if has_style and self.style_chip.text() != info.npc_style:
+            self.style_chip.setText(info.npc_style)
+        self.style_chip.setVisible(has_style)
         self.character.setText(info.character)
         job = info.job or ("의대생" if info.job_state == "student" else "직업 없음")
         set_chip(self.chip_job, job, *JOB_CHIP, bold=True)
         set_chip(self.chip_stage, "인생 완주!" if info.finished else stage_text(info), *STAGE_CHIP, bold=True)
         self.money.set_value(info.money)
+        money_px = MONEY_PX if abs(info.money) < 10000 else MONEY_LONG_PX
+        if self.money.font().pixelSize() != money_px:
+            self.money.setFont(style.title_font(money_px))
         self.money.setStyleSheet(f"color: {style.BAD if info.money < 0 else style.INK};")   # 빚은 빨강
         self.money.setToolTip("빚" if info.money < 0 else "")
         self.happiness.set_value(info.happiness)
@@ -250,10 +298,11 @@ class PanelView(QWidget):
         layout.addWidget(self.log_box)
 
     def set_players(self, players) -> None:
-        """게임 시작 시 플레이어 수만큼 카드를 만든다."""
+        """게임 시작 시 플레이어 수만큼 카드를 만든다. ('한 판 더!'로 다시 시작하면 지난 판 기록도 지운다)"""
         for card in self.cards.values():
             card.setParent(None)
         self.cards.clear()
+        self.log_box.clear()
         for order, p in enumerate(players):
             info = read_player(p)
             card = PlayerCard(order + 1, style.player_color_hex(order))

@@ -14,6 +14,15 @@ python tools/ui_gallery.py      # 모든 창을 예시 데이터로 하나씩 �
 python -m unittest discover tests   # 테스트 (화면 없이 돌아감)
 ```
 
+## 재미 요소 (12-08 추가)
+
+- **더블**: 두 주사위가 같으면 이번 턴 행운 칸 보상 2배 ('행운 보상 2배' 카드와 겹치면 3배)
+- **풍자 선택 이벤트 10개**: 마트 장난감 코너, 조별과제 잠수 조원, 부장님의 주말 등산, 명절 잔소리 폭격 등 (`data/events.json`의 `choices`)
+- **축의금·돌잔치**: 누가 결혼·출산하면 다른 사람이 봉투를 낸다 (`model/rules/gifts.py`)
+- **남을 겨냥하는 황금열쇠**: 익명 제보(총점 1등의 돈 -), 단톡방 박제(고른 사람의 행복 -)
+- **NPC 성격**: 모험가 · 안정형 · 행복파 (`npc/npc.py`의 `STYLE_RULES`)
+- **결과 화면 탭**: 순위 · 인생 그래프 · 인생 칭호 (`model/rules/titles.py`)
+
 ## 폴더와 담당
 
 | 폴더 | 담당 | 상태 | 내용 |
@@ -26,8 +35,8 @@ python -m unittest discover tests   # 테스트 (화면 없이 돌아감)
 | `tools/` | 팀장 | 완성 | `ui_gallery.py` 화면 모음 |
 | `model/` | 팀원 | 완성 | Player, Tile, Board, Dice, Company, GameState, `rules/` 규칙 함수 |
 | `controller/` | 팀원 | 완성 | GameController: 한 턴의 순서 8단계 |
-| `data/` | 팀원 | 완성 | 게임 수치 JSON 13개 (이벤트 109개, 국가고시 25문제, 의뢰 8장 등 규칙 문서 표 그대로) |
-| `tests/` | 둘 다 | | `test_real_game.py` 진짜 Controller·Model로 한 판 끝까지, `test_rules_doc.py` 규칙 문서 예시 숫자, `test_model.py` 팀원 Model, 나머지는 팀장 모듈 |
+| `data/` | 팀원 | 완성 | 게임 수치 JSON 13개 (이벤트 119개, 국가고시 25문제, 의뢰 8장 등 규칙 문서 표 그대로) |
+| `tests/` | 둘 다 | | `test_real_game.py` 진짜 Controller·Model로 한 판 끝까지, `test_rules_doc.py` 규칙 문서 예시 숫자, `test_turn_and_popups.py` 칸 이벤트 창이 보이는지·턴 넘기기 키·NPC 3명, `test_play_checks.py` 플레이 점검에서 찾은 문제, `test_fun_features.py` 재미 요소, `test_model.py` 팀원 Model, 나머지는 팀장 모듈 |
 
 함수 안의 설명(docstring)에 규칙 문서의 어느 부분인지 적어 두었다. 데이터 모양이나 규칙을 바꾸면 `python -m unittest discover tests`로 먼저 확인한다.
 

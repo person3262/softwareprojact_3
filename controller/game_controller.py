@@ -45,13 +45,20 @@ class GameController(QObject):
     def later(self, ms: int, fn) -> None:
         QTimer.singleShot(0 if self.fast else ms, fn)
 
-    def show(self, player, event) -> None:
-        """이벤트 카드 + 기록. NPC 차례 카드는 저절로 닫힌다."""
+    def show(self, player, event, keep_open: bool = False) -> None:
+        """이벤트 카드 + 기록. NPC 차례 카드는 저절로 닫힌다 (keep_open이면 사람이 '확인'을 누를 때까지 둔다)."""
         if not event:
             return
-        self.window.show_event(event, player.player_name, NPC_EVENT_MS if player.is_npc else None)
-        self.window.add_log(f"{player.player_name}: {event['name']}")
+        auto_close = NPC_EVENT_MS if player.is_npc and not keep_open else None
+        self.window.show_event(event, player.player_name, auto_close)
+        target = event.get("target_name")
+        self.window.add_log(f"{player.player_name}: {event['name']}" + (f" → {target}" if target else ""))
         self.window.refresh(self.game.players)
+
+    def hits_human(self, event: dict) -> bool:
+        """남을 겨냥한 황금열쇠가 사람에게 쓰였는가 (그러면 NPC 차례라도 카드가 저절로 닫히지 않는다)"""
+        name = event.get("target_name")
+        return any(p.player_name == name and not p.is_npc for p in self.game.players) if name else False
 
     # ── 게임 시작 ───────────────────────────────────────────────
     def start(self, rows=None) -> None:
@@ -94,9 +101,10 @@ class GameController(QObject):
     # ── 2 주사위 ────────────────────────────────────────────────
     def roll(self) -> None:
         """2 주사위 → self.window.show_dice(d1, d2, on_done=...) 애니메이션이 끝나면 다음 단계"""
-        d1, d2 = self.game.roll_dice()
         player = self.game.current_player()
-        self.window.add_log(f"{player.player_name}: 주사위 {d1} + {d2}")
+        d1, d2 = self.game.roll_move(player)
+        double = " 더블! (행운 칸이면 보상 2배)" if player.rolled_double else ""
+        self.window.add_log(f"{player.player_name}: 주사위 {d1} + {d2}{double}")
         if self.fast:
             self.after_dice(d1, d2)
         else:
@@ -263,29 +271,76 @@ class GameController(QObject):
     def tile_effect(self, player) -> None:
         kind = self.game.board_kinds[player.player_position]
         if kind == "luck":
-            double = self.game.take_card(player, "double_luck")
+            used_card = self.game.take_card(player, "double_luck")
             event = self.resolve_choice(player, self.game.draw_event(player, "luck"))
-            self.show(player, self.game.apply_event(player, event, 2 if double else 1))
+            multiplier, reasons = self.game.luck_multiplier(player, used_card)     # 2배 카드·더블
+            self.show(player, self.game.apply_event(player, event, multiplier, reasons))
+            self.collect_gifts(player, event)
         elif kind == "badluck":
             template = self.game.draw_event(player, "badluck")
             card = self.game.card(player, "bad_to_good")
             if card and self.decider(player).ask_use_card(player, card, self.game.preview(player, template)):
                 self.game.take_card(player, "bad_to_good")
-                template = self.resolve_choice(player, self.game.draw_event(player, "luck"))
+                template = self.game.draw_event(player, "luck")
+            template = self.resolve_choice(player, template)        # 불행 쪽 선택 이벤트도 고른다
             self.show(player, self.game.apply_event(player, template))
+            self.collect_gifts(player, template)
         elif kind == "golden_key":
-            self.show(player, self.game.draw_golden_key(player))
+            drawn = self.game.draw_golden_key(player)
+            if drawn.get("target"):                                 # 익명 제보·단톡방 박제
+                drawn = self.target_card(player, drawn)
+            self.show(player, drawn, keep_open=self.hits_human(drawn))   # 내가 당했으면 확인할 때까지
+            self.window.refresh(self.game.players)
         elif kind == "shop":
             items = self.game.shop_items(player)
             index = self.decider(player).ask_shop(player, items, self.game.jobs_for(player))
             if index is not None:
                 self.show(player, self.game.buy(player, items[index]))
+            elif player.is_npc:                # NPC가 안 사도 상점에 들렀다는 걸 보여 준다 (예전엔 아무것도 안 떴다)
+                self.show(player, {"kind": "shop", "name": "상점: 둘러보기만 했다",
+                                   "description": "이번에는 아무것도 사지 않았어요."})
+            else:
+                self.window.add_log(f"{player.player_name}: 상점에서 그냥 나왔다")
         elif kind == "rest":
             player.skip_turns = 1
             self.show(
                 player,
                 {"kind": "info", "name": "휴식", "description": "다음 턴은 쉰다. 그 턴 수입은 없다."},
             )
+
+    def collect_gifts(self, receiver, event: dict) -> None:
+        """결혼·출산이면 다른 사람들이 봉투를 낸다 (규칙 문서: 축의금·돌잔치). 사람은 얼마 낼지 고르고 NPC는 성격대로."""
+        kind = self.game.gift_kind(event)
+        if kind is None:
+            return
+        title, question = self.game.gift_text(kind)
+        title = f"{receiver.player_name}님 {title}"
+        lines, total = [], 0
+        for payer in self.game.gift_payers(receiver):
+            options = self.game.gift_options(payer, kind)
+            index = self.decider(payer).ask_gift(payer, title, question, options)
+            index = max(0, min(len(options) - 1, int(index or 0)))
+            amount = self.game.give_gift(payer, receiver, options[index])
+            total += amount
+            lines.append(f"{payer.player_name}: {options[index]['name']} {amount:,}만원")
+        if lines:
+            self.show(receiver, {"kind": "gift", "name": f"{title} +{total:,}만원",
+                                 "description": f"봉투 {len(lines)}개가 모였다.", "money": total, "lines": lines})
+            self.window.refresh(self.game.players)
+
+    def target_card(self, player, drawn: dict) -> dict:
+        """남을 겨냥하는 황금열쇠: 익명 제보는 1등에게 자동, 단톡방 박제는 누구에게 쓸지 묻는다"""
+        card = drawn["card"]
+        candidates = self.game.target_candidates(player)
+        if not candidates:
+            return self.game.apply_target_card(player, card, None)
+        if drawn["target"] == "leader":
+            target = candidates[0]
+        else:
+            index = self.decider(player).ask_target(player, drawn["name"], card.get("question", "누구에게 쓸까?"),
+                                                    candidates)
+            target = candidates[max(0, min(len(candidates) - 1, int(index or 0)))]
+        return self.game.apply_target_card(player, card, target)
 
     def resolve_choice(self, player, event: dict) -> dict:
         """선택 이벤트('지갑을 주웠다')면 가진다·돌려준다 중 하나를 묻고, 고른 효과로 바꾼 이벤트를 돌려준다."""
@@ -316,10 +371,10 @@ class GameController(QObject):
                 if choice:
                     self.show(player, self.game.invest(player, choice["company_id"], choice["amount"]))
             self.later(400, self.next_player)
-        elif can_invest:
-            self.input.unlock_actions(can_invest)
         else:
-            self.later(300, self.next_player)
+            # 사람은 결과를 본 뒤 '턴 마치기'(Space·Enter 키도 됨)를 눌러야 다음 사람에게 넘어간다.
+            # 투자 기회 턴이면 '투자하기' 버튼도 함께 켜진다.
+            self.input.unlock_actions(can_invest)
 
     def human_invest(self) -> None:
         player = self.game.current_player()
@@ -344,7 +399,7 @@ class GameController(QObject):
     def game_over(self) -> None:
         self.game.finish()
         self.window.refresh(self.game.players)
-        again = self.window.show_result(self.game.ranking())
+        again = self.window.show_result(self.game.ranking(), self.game.life_graph(), self.game.life_titles())
         if self.finished_callback:
             self.finished_callback(self.game)
             return

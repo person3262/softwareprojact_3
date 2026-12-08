@@ -62,6 +62,19 @@ def draw(player, deck: list, scale: dict, rng) -> dict:
             "kept": kept,
         }
 
+    # 남을 겨냥하는 카드 (익명 제보·단톡방 박제): 대상은 Controller가 정해서 apply_target()으로 적용한다
+    if card.get("target"):
+        return {
+            "kind": "golden_key",
+            "name": f"황금열쇠: {card.get('name', '')}",
+            "description": card.get("description", ""),
+            "money": 0,
+            "happiness": 0,
+            "card": card,
+            "kept": False,
+            "target": card["target"],          # "leader"(1등에게 자동) / "choose"(뽑은 사람이 고른다)
+        }
+
     # 즉시 발동 카드 (복권·꽝 등)
     lines = []
     if card.get("id") == "lottery":
@@ -92,6 +105,34 @@ def draw(player, deck: list, scale: dict, rng) -> dict:
         "kept": False,
         "lines": lines,
     }
+
+
+def apply_target(player, card: dict, target, scale: dict) -> dict:
+    """익명 제보(1등 돈 -적당히, 나는 행복 +조금)·단톡방 박제(고른 사람 행복 -적당히)를 적용한다.
+    대상의 감소량은 대상의 단계 수치, 뽑은 사람의 효과는 뽑은 사람의 단계 수치. target이 None이면 아무 일 없음."""
+    name = f"황금열쇠: {card.get('name', '')}"
+    if target is None:
+        return {"kind": "golden_key", "name": name, "description": "겨냥할 사람이 없어서 아무 일도 없었다.",
+                "money": 0, "happiness": 0, "card": card, "kept": False, "lines": []}
+    lines = []
+    t_money = _resolve_amount(scale, target, "money", card.get("target_money"))
+    t_happy = _resolve_amount(scale, target, "happiness", card.get("target_happiness"))
+    if t_money:
+        target.add_money(t_money)
+        lines.append(f"{target.player_name}: 돈 {t_money:+,}만원")
+    if t_happy:
+        lines.append(f"{target.player_name}: 행복 {target.add_happiness(t_happy):+,}")
+    my_money = _resolve_amount(scale, player, "money", card.get("money"))
+    my_happy = _resolve_amount(scale, player, "happiness", card.get("happiness"))
+    actual_money = player.add_money(my_money) if my_money else 0
+    actual_happy = player.add_happiness(my_happy) if my_happy else 0
+    if card.get("target") == "leader":
+        target.note("reported")
+    else:
+        player.note("expose_used")
+    story = card.get("story", "{target}님에게 카드를 썼다.").format(target=target.player_name)
+    return {"kind": "golden_key", "name": name, "description": story, "money": actual_money,
+            "happiness": actual_happy, "card": card, "kept": False, "lines": lines, "target_name": target.player_name}
 
 
 def take(player, card_id: str) -> bool:

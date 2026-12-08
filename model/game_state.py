@@ -3,7 +3,7 @@ model/game_state.py  —  [팀원 담당] 게임 한 판의 상태 = Controller�
 """
 import random
 
-from common.constants import LAPS_PER_STAGE, STAGES
+from common.constants import LAPS_PER_STAGE, STAGES, NPC_STYLES, DOUBLE_LUCK_BONUS
 from model.board import Board
 from model.company import Company
 from model.data_loader import load_all
@@ -14,6 +14,7 @@ from model.rules import (
     business as biz_rules,
     events as event_rules,
     exam as exam_rules,
+    gifts as gift_rules,
     gig as gig_rules,
     golden_key as key_rules,
     income as income_rules,
@@ -22,6 +23,7 @@ from model.rules import (
     scale as scale_rules,
     score as score_rules,
     shop as shop_rules,
+    titles as title_rules,
 )
 
 
@@ -66,6 +68,11 @@ class GameState:
                 )
             )
 
+        # NPC 성격: NPC 순서대로 모험가 → 안정형 → 행복파 (규칙 문서: NPC 규칙 › 성격)
+        npc_players = [p for p in self.players if p.is_npc]
+        for order, p in enumerate(npc_players):
+            p.npc_style = NPC_STYLES[order % len(NPC_STYLES)]
+
         # 보드 · 주사위 · 회사 · 업종
         self.board_kinds = _list_from(self.data["board"], "board")
         self.board = Board(self.board_kinds)
@@ -91,6 +98,10 @@ class GameState:
         self.used_exam_ids = set()
         self.used_art_titles = set()
         self._last_gigs = []
+
+        # 인생 그래프: 라운드가 끝날 때마다 모두의 총점을 적는다 (0 = 시작)
+        self.score_history = []
+        self._snapshot(0)
 
     # ── 도우미 ───────────────────────────────────────────────
     def trend_label(self) -> str:
@@ -122,6 +133,25 @@ class GameState:
 
     def roll_dice(self) -> tuple:
         return self.dice.roll()
+
+    def roll_move(self, player) -> tuple:
+        """말을 움직일 주사위. 두 수가 같으면(더블) 이번 턴 행운 칸 보상이 커진다 (규칙 문서: 더블)"""
+        d1, d2 = self.roll_dice()
+        player.rolled_double = d1 == d2
+        if player.rolled_double:
+            player.note("double")
+        return d1, d2
+
+    def luck_multiplier(self, player, used_card: bool) -> tuple:
+        """행운 칸 보상 배수와 이유: '행운 보상 2배' 카드 +1, 더블 +1 → 둘 다면 3배"""
+        multiplier, reasons = 1, []
+        if used_card:
+            multiplier += 1
+            reasons.append("황금열쇠 '행운 보상 2배' 적용!")
+        if getattr(player, "rolled_double", False):
+            multiplier += DOUBLE_LUCK_BONUS
+            reasons.append("더블 보너스! 행운 보상이 커졌다")
+        return multiplier, reasons
 
     def _stage_for_lap(self, lap: int) -> int:
         acc = 0
@@ -172,6 +202,7 @@ class GameState:
 
         headlines = []
         if wrapped:
+            self._snapshot(self.round)
             self.round += 1
             headlines = self.trend_manager.end_round()
             self.trend = self.trend_manager.current
@@ -221,13 +252,47 @@ class GameState:
     def with_choice(self, event: dict, index: int) -> dict:
         return event_rules.with_choice(event, index)
 
-    def apply_event(self, player, event: dict, multiplier: int = 1) -> dict:
-        return event_rules.apply_event(player, event, self.data["scale"], multiplier=multiplier)
+    def apply_event(self, player, event: dict, multiplier: int = 1, reasons=None) -> dict:
+        kind = event.get("kind", event.get("type"))
+        if kind in ("luck", "badluck"):
+            player.note(kind)                  # 인생 칭호: 파란만장·인생 2회차
+        return event_rules.apply_event(player, event, self.data["scale"], multiplier=multiplier, rng=self.rng,
+                                       reasons=reasons)
+
+    # ── 축의금·돌잔치 (결혼·출산하면 다른 사람이 봉투를 낸다) ───────
+    def gift_kind(self, event: dict):
+        """결혼이면 "marry", 출산이면 "birth", 아니면 None"""
+        special = event.get("special")
+        return special if special in gift_rules.GIFTS else None
+
+    def gift_payers(self, receiver) -> list:
+        """봉투를 낼 사람: 결혼·출산한 사람을 뺀, 아직 노년기를 마치지 않은 사람"""
+        return [p for p in self.players if p is not receiver and not p.finished]
+
+    def gift_text(self, kind: str) -> tuple:
+        """(제목, 질문) 예) ("결혼식 축의금", "봉투에 얼마를 넣을까? ...")"""
+        info = gift_rules.GIFTS[kind]
+        return info["title"], info["question"]
+
+    def gift_options(self, payer, kind: str) -> list:
+        return gift_rules.options(payer, kind, self.data["scale"])
+
+    def give_gift(self, payer, receiver, option: dict) -> int:
+        return gift_rules.give(payer, receiver, option)
 
     def draw_golden_key(self, player) -> dict:
+        """뽑은 카드의 화면용 dict. 남을 겨냥하는 카드면 "target"이 있고 아직 적용 전이다 (apply_target_card)"""
         if not self.golden_deck:
             self.golden_deck = key_rules.build_deck(self.data["golden_keys"], self.rng)
         return key_rules.draw(player, self.golden_deck, self.data["scale"], self.rng)
+
+    def target_candidates(self, player) -> list:
+        """황금열쇠로 겨냥할 수 있는 사람: 나를 뺀, 아직 노년기를 마치지 않은 사람 (총점 높은 순)"""
+        others = [p for p in self.players if p is not player and not p.finished]
+        return sorted(others, key=lambda p: (p.score, p.player_money), reverse=True)
+
+    def apply_target_card(self, player, card: dict, target) -> dict:
+        return key_rules.apply_target(player, card, target, self.data["scale"])
 
     def shop_items(self, player) -> list:
         return shop_rules.items_for(player, self.data["shop"], self.data["scale"])
@@ -263,6 +328,7 @@ class GameState:
 
     def grade_exam(self, player, question: dict, answer) -> dict:
         player.exam_bonus_seconds = 0          # 족보 보너스 시간은 한 번만
+        player.note("exam_tries")              # 인생 칭호: N수의 아이콘
         return exam_rules.grade(player, question, answer, scale=self.data["scale"])
 
     def retry_exam(self, player) -> bool:
@@ -381,7 +447,11 @@ class GameState:
         for inv in player.investments:
             inv.turns_left -= 1
             if inv.turns_left <= 0:
-                events.append(invest_rules.settle(player, inv, self.roll_dice(), scale=self.data["scale"]))
+                event = invest_rules.settle(player, inv, self.roll_dice(), scale=self.data["scale"])
+                profit = int(event.get("profit", 0))
+                if profit:
+                    player.note("invest_gain" if profit > 0 else "invest_loss", abs(profit))
+                events.append(event)
             else:
                 remaining.append(inv)
         player.investments = remaining
@@ -389,12 +459,31 @@ class GameState:
 
     # ── 끝 ──────────────────────────────────────────────────
     def finish(self) -> None:
-        """정산 안 된 투자의 원금을 돌려준다"""
+        """정산 안 된 투자의 원금을 돌려주고, 인생 그래프에 마지막 점수를 적는다"""
         for player in self.players:
             refund = sum(int(inv.amount) for inv in player.investments)
             if refund:
                 player.add_money(refund)
             player.investments.clear()
+        self._snapshot(self.round)
+
+    # ── 결과 화면: 인생 그래프와 칭호 ──────────────────────────
+    def _snapshot(self, label_round: int) -> None:
+        scores = [p.score for p in self.players]
+        if self.score_history and self.score_history[-1]["round"] == label_round:
+            self.score_history[-1]["scores"] = scores
+        else:
+            self.score_history.append({"round": label_round, "scores": scores})
+
+    def life_graph(self) -> dict:
+        """결과 화면 '인생 그래프'용: {"names": [차례 순서], "rounds": [0, 1, ...], "scores": [[이름별 총점], ...]}"""
+        return {"names": [p.player_name for p in self.players],
+                "rounds": [h["round"] for h in self.score_history],
+                "scores": [list(h["scores"]) for h in self.score_history]}
+
+    def life_titles(self) -> dict:
+        """결과 화면 '인생 칭호'용: {이름: [(칭호, 이유), ...]}"""
+        return title_rules.titles(self.players)
 
     def ranking(self) -> list:
         """[{"name", "job", "money", "happiness", "score", "character", "is_npc"}, ...] 총점 순"""

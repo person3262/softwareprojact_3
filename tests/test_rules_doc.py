@@ -130,7 +130,7 @@ class TestShopAndKeys(unittest.TestCase):
         """직업 변경권 대신 들어간 '연말정산 환급': 바로 돈 +적당히 (성년기 500만원)"""
         ids = [c["id"] for c in DATA["golden_keys"]["golden_keys"]]
         self.assertNotIn("job_change", ids)
-        self.assertEqual(sum(c["count"] for c in DATA["golden_keys"]["golden_keys"]), 10)
+        self.assertEqual(sum(c["count"] for c in DATA["golden_keys"]["golden_keys"]), 12)   # 익명 제보·단톡방 박제 추가
         card = next(c for c in DATA["golden_keys"]["golden_keys"] if c["id"] == "tax_refund")
         p = player(age=2)
         r = golden_key.draw(p, [dict(card)], SCALE, random.Random(1))

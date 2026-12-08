@@ -233,6 +233,9 @@ class FakeController(QObject):
             index = self.decider(p).ask_shop(p, items, self.game.jobs_for(p))
             if index is not None:
                 self.show(p, self.game.buy(p, items[index]))
+            elif p.is_npc:
+                self.show(p, {"kind": "shop", "name": "상점: 둘러보기만 했다",
+                              "description": "이번에는 아무것도 사지 않았어요."})
         elif kind == "rest":
             p.skip_turns = 1
             self.show(p, {"kind": "info", "name": "휴식", "description": "다음 턴은 쉰다. 그 턴 수입은 없다."})
@@ -257,10 +260,8 @@ class FakeController(QObject):
                 if choice:
                     self.show(p, self.game.invest(p, choice["company_id"], choice["amount"]))
             self.later(400, self.next_player)
-        elif can_invest:
-            self.input.unlock_actions(can_invest)       # '턴 마치기'를 누를 때까지 기다린다
         else:
-            self.later(300, self.next_player)
+            self.input.unlock_actions(can_invest)       # '턴 마치기'(Space·Enter)를 누를 때까지 기다린다
 
     def human_invest(self) -> None:
         p = self.game.current_player()

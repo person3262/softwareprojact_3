@@ -84,6 +84,8 @@ EVENT_STYLE = {
     "artwork":    ("작품", "#FFE3F0", HAPPY, "확인"),
     "exam":       ("국가고시", "#DCF7F3", MINT, "확인"),
     "invest":     ("투자 결과", "#FFF1C2", GOLD, "확인"),
+    "shop":       ("상점", "#DFF0FF", POOL, "확인"),
+    "gift":       ("축의금·돌잔치", "#FFE3F0", HAPPY, "축하해요!"),
     "rest":       ("휴식", "#DCF7F3", MINT, "확인"),
     "info":       ("알림", "#EEF0F8", "#8C92B4", "확인"),
 }

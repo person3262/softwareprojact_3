@@ -11,6 +11,9 @@ from PyQt5.QtWidgets import QApplication                    # noqa: E402
 
 APP = QApplication.instance() or QApplication([])
 
+from view.style import apply_app_font                       # noqa: E402
+apply_app_font(APP)                                         # main.py와 같은 글꼴·스타일로 재야 폭·높이 검사가 실제와 같다
+
 
 def app():
     return APP

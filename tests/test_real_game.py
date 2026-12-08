@@ -28,7 +28,7 @@ def quiet_window():
     shown = []
     for name in ("show_event", "show_exam_npc", "show_message", "show_warning", "show_error"):
         setattr(w.popup_view, name, lambda *a, _n=name, **k: shown.append((_n, a)))
-    w.popup_view.show_result = lambda ranking: False
+    w.popup_view.show_result = lambda ranking, *rest, **kw: False
     return w, shown
 
 

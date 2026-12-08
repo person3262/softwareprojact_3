@@ -127,9 +127,9 @@ class Window(QMainWindow):
         """NPC가 국가고시를 볼 때 '고민 중...'을 보여 준 뒤 고른 답을 표시한다."""
         self.popup_view.show_exam_npc(player_name, question, level, level_name, time_limit, answer, delay_ms)
 
-    def show_result(self, ranking) -> bool:
-        """인생 성적표. '한 판 더!'를 누르면 True"""
-        return self.popup_view.show_result(ranking)
+    def show_result(self, ranking, graph=None, titles=None) -> bool:
+        """인생 성적표. graph(인생 그래프)·titles(인생 칭호)가 있으면 탭으로 보여 준다. '한 판 더!'를 누르면 True"""
+        return self.popup_view.show_result(ranking, graph, titles)
 
     def show_message(self, text: str, title: str = "알림") -> None:
         self.popup_view.show_message(text, title)

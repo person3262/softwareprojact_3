@@ -102,8 +102,9 @@ def size_of(event: dict) -> str:
     return max(words, key=lambda w: SIZES[w]) if words else ""
 
 
-def resolve_effects(player, effects: dict, scale: dict, multiplier: int = 1) -> tuple:
-    """크기 단어를 그 사람 단계의 숫자로 바꾼다 → (돈, 행복, {능력치: 값}). 피해 감소는 하지 않는다."""
+def resolve_effects(player, effects: dict, scale: dict, multiplier: int = 1, rng=None) -> tuple:
+    """크기 단어를 그 사람 단계의 숫자로 바꾼다 → (돈, 행복, {능력치: 값}). 피해 감소는 하지 않는다.
+    "random_stat"(능력치 하나를 무작위로, 예: '대회 입상')은 rng가 있을 때만 고른다 (미리보기에서는 빼고 계산)."""
     scale_table = scale.get("scale", scale) if isinstance(scale, dict) else scale
     stage = _stage_name(player)
     mult = int(multiplier)
@@ -113,6 +114,9 @@ def resolve_effects(player, effects: dict, scale: dict, multiplier: int = 1) -> 
     for s in STAT_KEYS:
         if effects.get(s) is not None:
             stats[s] = _resolve_amount(scale_table, stage, s, effects[s]) * mult
+    if effects.get("random_stat") is not None and rng is not None:
+        picked = rng.choice(STAT_KEYS)
+        stats[picked] = stats.get(picked, 0) + _resolve_amount(scale_table, stage, picked, effects["random_stat"]) * mult
     return money, happiness, stats
 
 
@@ -166,16 +170,18 @@ def _apply_special(player, special: str, lines: list) -> None:
             lines.append("다음 시험 제한 시간 +5초")
 
 
-def apply_event(player, event: dict, scale: dict, multiplier: int = 1) -> dict:
+def apply_event(player, event: dict, scale: dict, multiplier: int = 1, rng=None, reasons=None) -> dict:
     """이벤트를 적용하고 화면용 dict를 돌려준다.
     효과는 events.json의 "effects"(크기 단어)를 그 단계 숫자로 바꿔 쓰고, 설명은 "text"를 쓴다.
     불행이면 base_money/base_happiness(줄기 전), reduce_stat, reduce_value, reduce_percent도 넣는다
     → 화면에 '행복 -50 → -41, 체력 34 덕분에 18% 덜 아팠어요'가 나온다.
     special(승진·결혼·출산·과로·족보)은 지속 효과를 남기고 lines에 설명을 붙인다."""
     kind = event.get("kind", event.get("type", "luck"))
-    base_money, base_happiness, raw_stats = resolve_effects(player, effects_of(event), scale, multiplier)
+    base_money, base_happiness, raw_stats = resolve_effects(player, effects_of(event), scale, multiplier, rng=rng)
     lines = []
-    if int(multiplier) > 1:
+    if reasons:                                 # 배수가 붙은 이유 (더블 보너스, '행운 보상 2배' 카드)
+        lines.extend(reasons)
+    elif int(multiplier) > 1:
         lines.append("황금열쇠 '행운 보상 2배' 적용!")
 
     money_delta = base_money

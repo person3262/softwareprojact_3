@@ -36,6 +36,7 @@ def ranking(players: list) -> list:
             "score": total_score(money, happiness),
             "character": _name_of(char_val, ""),
             "is_npc": bool(_field(p, "is_npc", "is_npc", False)),
+            "order": int(_field(p, "player_id", "id", 0) or 0),     # 차례 순서 = 화면의 플레이어 색
         })
 
     rows.sort(key=lambda r: (r["score"], r["money"]), reverse=True)

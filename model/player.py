@@ -42,6 +42,13 @@ class Player:
         self.insurance = False                 # 보험 (다음 불행 피해 50% 감소)
         self.finished = False                  # 노년기까지 마쳤으면 True
         self.adult_turns = 0                   # 성년기부터 센 자기 턴 수 (투자 기회 계산)
+        self.npc_style = ""                    # NPC 성격 (모험가·안정형·행복파). 사람은 ""
+        self.rolled_double = False             # 이번 턴 주사위가 더블인가 (행운 칸 보상 2배)
+        self.record = {}                       # 인생 칭호용 기록: {"luck": 3, "badluck": 5, "exam_tries": 2, ...}
+
+    def note(self, key: str, amount: int = 1) -> None:
+        """인생 칭호에 쓸 기록을 더한다. 예) note("badluck"), note("gift_given", 500)"""
+        self.record[key] = self.record.get(key, 0) + int(amount)
 
     @property
     def score(self) -> int:
