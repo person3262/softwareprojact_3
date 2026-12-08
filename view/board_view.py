@@ -12,7 +12,7 @@ view/board_view.py  —  BoardView: 보드판 출력 (FR-02-02) + 말 이동 애
 """
 from __future__ import annotations
 
-from PyQt5.QtCore import Qt, QRectF, QVariantAnimation, QEasingCurve
+from PyQt5.QtCore import Qt, QRectF, QTimer, QVariantAnimation, QEasingCurve
 from PyQt5.QtGui import QPainter, QColor, QPen, QBrush
 from PyQt5.QtWidgets import QWidget, QSizePolicy
 
@@ -183,7 +183,10 @@ class BoardView(QWidget):
         self._hop_t = 0.0
         self.update()
         if callback:
-            callback()
+            # 여기는 '말 애니메이션이 끝났다'는 신호 안이다. 이 안에서 바로 칸 이벤트 창(exec_)을 열면
+            # 그 창이 닫힐 때까지 Qt의 모든 애니메이션이 멈춰서, 창의 '나타나기' 연출도 0에서 멈춘다
+            # → 창이 완전히 투명한 채로 떠 있어서 보이지 않는다. 그래서 신호가 끝난 다음에 부른다.
+            QTimer.singleShot(0, callback)
 
     # ── 좌표 계산 ────────────────────────────────────────────
     def _board_rect(self) -> QRectF:

@@ -19,10 +19,13 @@ from view.dialogs.base import BaseDialog
 MAX_PLAYERS = 4
 MIN_PLAYERS = 2
 NAME_MAX_LEN = 10
+NPC_NAMES = ("알파", "베타", "감마")      # NPC를 체크했는데 이름이 비어 있으면 차례로 채운다 (이름이 겹치지 않게)
 
 
 class SetupDialog(BaseDialog):
     """게임 설정: 인원(2~4, 라디오 버튼만 허용) + 이름 + NPC 지정"""
+
+    KEYBOARD_BUTTONS = True        # 이름을 쓰고 Enter로 다음 (검사 함수가 잘못된 값을 막는다)
 
     def __init__(self, validator, parent=None):
         super().__init__(parent, 460, "게임 설정")
@@ -51,7 +54,7 @@ class SetupDialog(BaseDialog):
             name.setMaxLength(NAME_MAX_LEN)
             name.setPlaceholderText("이름 (1~10자)")
             npc = QCheckBox("NPC")
-            npc.toggled.connect(lambda on, e=name: on and not e.text() and e.setText("알파"))
+            npc.toggled.connect(lambda on, e=name: on and not e.text().strip() and e.setText(self._free_npc_name()))
             grid.addWidget(label, i, 0)
             grid.addWidget(name, i, 1)
             grid.addWidget(npc, i, 2)
@@ -67,7 +70,8 @@ class SetupDialog(BaseDialog):
         buttons.addWidget(ok, 1)
 
         self.body.addWidget(title("누구누구 인생을 살아 볼까요?", 26))
-        self.body.addWidget(quiet("2~4명이 함께해요. NPC(컴퓨터)는 1명까지 정할 수 있어요."))
+        self.body.addWidget(quiet("2~4명이 함께해요. NPC(컴퓨터)는 3명까지 정할 수 있어요. 사람은 1명 이상!\n"
+                                  "NPC는 순서대로 모험가 · 안정형 · 행복파 성격으로 움직여요."))
         self.body.addLayout(count_row)
         self.body.addLayout(grid)
         self.body.addLayout(buttons)
@@ -75,6 +79,11 @@ class SetupDialog(BaseDialog):
 
     def player_count(self) -> int:
         return self.count_group.checkedId()
+
+    def _free_npc_name(self) -> str:
+        """다른 칸에서 아직 안 쓴 NPC 기본 이름 (알파 → 베타 → 감마)"""
+        used = {name.text().strip() for _, name, _ in self.rows}
+        return next((n for n in NPC_NAMES if n not in used), f"NPC{len(used) + 1}")
 
     def _apply_count(self) -> None:
         n = self.player_count()

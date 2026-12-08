@@ -93,8 +93,8 @@ class PopupView:
             return dlg.company_id, dlg.amount()
         return None
 
-    def ask_choice(self, title, question, options):
-        dlg = ChoiceDialog(title, question, options, self.parent)
+    def ask_choice(self, title, question, options, primary: int = 0):
+        dlg = ChoiceDialog(title, question, options, self.parent, primary=primary)
         dlg.exec_()
         return dlg.selected_index
 
@@ -106,8 +106,8 @@ class PopupView:
         ExamDialog(player_name, question, level, level_name, time_limit,
                    npc_answer=answer, npc_delay_ms=delay_ms, parent=self.parent).exec_()
 
-    def show_result(self, ranking) -> bool:
-        dlg = ResultDialog(ranking, self.parent)
+    def show_result(self, ranking, graph=None, titles=None) -> bool:
+        dlg = ResultDialog(ranking, self.parent, graph=graph, titles=titles)
         dlg.exec_()
         return dlg.play_again
 

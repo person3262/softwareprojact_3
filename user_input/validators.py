@@ -7,13 +7,14 @@ user_input/validators.py  —  입력 검사·변환 함수 (Qt와 무관한 순
 from __future__ import annotations
 
 NAME_MIN_LEN, NAME_MAX_LEN = 1, 10
-MAX_NPC = 1     # 계획서: "플레이어 중 한 명을 NPC로 대체"
+MAX_NPC = 3     # NPC(컴퓨터)는 3명까지. 사람은 1명 이상 있어야 한다
 
 # ── 출력 메시지 (2.5 예외 처리 표 + 상세 설계 12.2) ──────────────
 MSG_NAME_EMPTY = "이름을 입력하세요."
 MSG_NAME_DUP = "이미 사용 중인 이름입니다."
 MSG_NAME_LONG = f"이름은 {NAME_MAX_LEN}자 이하로 입력하세요."
 MSG_NPC_LIMIT = f"NPC는 최대 {MAX_NPC}명까지 정할 수 있습니다."
+MSG_NEED_HUMAN = "사람 플레이어가 1명 이상 있어야 합니다."
 MSG_NOT_NUMBER = "숫자를 입력하세요."
 MSG_NEGATIVE = "0 이상의 금액을 입력하세요."
 MSG_OVER_MONEY = "보유 금액을 초과할 수 없습니다."
@@ -42,8 +43,11 @@ def validate_setup(rows, max_npc: int = MAX_NPC) -> str:
         if message:
             return f"플레이어 {i}: {message}"
         used.append(row["name"].strip())
-    if sum(1 for r in rows if r.get("is_npc")) > max_npc:
+    npc_count = sum(1 for r in rows if r.get("is_npc"))
+    if npc_count > max_npc:
         return MSG_NPC_LIMIT
+    if rows and npc_count == len(rows):
+        return MSG_NEED_HUMAN
     return ""
 
 

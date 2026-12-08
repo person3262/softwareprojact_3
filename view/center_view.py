@@ -354,7 +354,15 @@ class CenterPanel(QWidget):
 
     def resizeEvent(self, event) -> None:
         self.floating.setGeometry(self.rect())
+        self._fit_key_hint()
         super().resizeEvent(event)
+
+    def _fit_key_hint(self) -> None:
+        """가운데 칸이 낮으면(창 높이 약 800 미만) 'Space나 Enter…' 안내 줄을 숨긴다. 주사위와 버튼이 겹치지 않게."""
+        dice = self.dice_view
+        extra = dice.hint_space()
+        need = self.layout().sizeHint().height() - (0 if dice.key_hint.isHidden() else extra)
+        dice.set_hint_room(self.height() - need >= extra)
 
     def show_income(self, money: int, happiness: int) -> None:
         lines = []

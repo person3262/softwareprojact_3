@@ -42,6 +42,27 @@ DOUBLE_NEXT_VALUE = 900        # '다음 의뢰 보수 2배' 대박의 가치 (�
 THINK_MS = (800, 1200)         # 고민하는 척 기다리는 시간
 STAGE_ADULT = STAGES.index("성년기")
 
+# ── NPC 성격 (규칙 문서 'NPC 규칙 › 성격'). Model이 NPC 순서대로 모험가 → 안정형 → 행복파를 붙인다 ──
+# happy_weight: 기대 점수에서 행복 1의 값 / invest_*: 투자 비율·회사 유형 / fund: 비상금
+# business: 유행이 없을 때 업종 / insurance: 보험을 사는가 / gift: 축의금(0 조금만, 1 적당히, 2 넉넉히)
+# card_sizes: '불운→행운 변경권'을 쓰는 피해 크기
+STYLE_RULES = {
+    "모험가": {"happy_weight": 10, "invest_ratio": 50, "invest_type": "gamble", "fund": 200,
+              "business": "nft", "insurance": False, "gift": 0, "card_sizes": ("조금", "적당히", "많이")},
+    "안정형": {"happy_weight": 10, "invest_ratio": 20, "invest_type": "stable", "fund": 1000,
+              "business": "store", "insurance": True, "gift": 1, "card_sizes": ("많이",)},
+    "행복파": {"happy_weight": 15, "invest_ratio": 40, "invest_type": None, "fund": 500,
+              "business": "youtube", "insurance": True, "gift": 2, "card_sizes": ("적당히", "많이")},
+}
+DEFAULT_STYLE = {"happy_weight": HAPPINESS_WEIGHT, "invest_ratio": INVEST_RATIO, "invest_type": None,
+                 "fund": EMERGENCY_FUND, "business": DEFAULT_BUSINESS, "insurance": True, "gift": None,
+                 "card_sizes": ("적당히", "많이")}
+
+
+def style_of(player) -> dict:
+    """그 NPC의 성격 규칙. 성격이 없으면 기본 (위의 숫자 그대로)"""
+    return STYLE_RULES.get(read_player(player).npc_style, DEFAULT_STYLE)
+
 
 def dice_ways(low: int, high: int) -> int:
     """주사위 2개 합이 low~high인 경우의 수 (36가지 중)"""
@@ -84,6 +105,13 @@ def job_value(job, intellect: int = 60, exam_done: bool = False) -> int:
     if not exam_done and (j.device == "exam" or j.id == "doctor"):
         value -= expected_retakes_x1000(intellect) * DOCTOR_TURN_VALUE // 1000
     return value
+
+
+def styled_job_value(job, intellect: int, style: dict, exam_done: bool = False) -> int:
+    """성격을 반영한 직업 점수. 행복파(행복 가중치 15)는 행복을 주는 직업을 더 쳐준다."""
+    j = read_job(job)
+    extra = (style["happy_weight"] - HAPPINESS_WEIGHT) * j.income_happiness * AVG_MOVE * WORK_TURNS
+    return job_value(j, intellect, exam_done) + extra
 
 
 def gig_value(card, stats: dict) -> int:
@@ -131,16 +159,18 @@ class NPC:
     def ask_job(self, player, jobs, exclude=(), allow_keep: bool = False, heading: str = ""):
         """조건이 되는 직업 중 job_value가 가장 큰 것. allow_keep이면 지금보다 나을 때만 바꾼다(아니면 None)."""
         info = read_player(player)
+        style = style_of(player)
         intellect = info.stats.get("지력", 0)
         candidates = [read_job(j) for j in jobs]
         able = [j for j in candidates if j.id not in set(exclude) and meets_requirements(info.stats, j.requirements)]
         if not able:
             return None if allow_keep else (candidates[-1].id if candidates else None)
-        best = max(able, key=lambda j: job_value(j, intellect))
+        best = max(able, key=lambda j: styled_job_value(j, intellect, style))
         if allow_keep:
             current = next((j for j in candidates if info.job in (j.id, j.name)), None)
             held = info.job_state == "employed"          # 지금 직업은 이미 가진 것 (합격한 의사면 재수 비용 없음)
-            if current is not None and job_value(current, intellect, exam_done=held) >= job_value(best, intellect):
+            if current is not None and (styled_job_value(current, intellect, style, exam_done=held)
+                                        >= styled_job_value(best, intellect, style)):
                 return None
             if current is not None and best.id == current.id:
                 return None
@@ -161,10 +191,13 @@ class NPC:
 
     # ── 사업가 ──────────────────────────────────────────────────
     def ask_business(self, player, businesses, trend=None, rounds_left: int = 0):
-        """처음 업종: 지금 유행 업종, 유행이 없으면 유튜브 채널"""
+        """처음 업종: 지금 유행 업종, 유행이 없으면 성격대로 (모험가 NFT, 안정형 스마트스토어, 그 밖에 유튜브)"""
         ids = [read_business(b).id for b in businesses]
         if trend in ids:
             return trend
+        default = style_of(player)["business"]
+        if default in ids:
+            return default
         return DEFAULT_BUSINESS if DEFAULT_BUSINESS in ids else (ids[0] if ids else None)
 
     def ask_switch_business(self, player, businesses, current=None, trend=None, rounds_left: int = 0,
@@ -218,32 +251,37 @@ class NPC:
                 if g.stats.get(need, 0) > 0:
                     return n
             return None
-        if info.insurance:
+        style = style_of(player)
+        if info.insurance or not style["insurance"]:          # 모험가는 보험을 안 든다
             return None
         for n, g in affordable:
-            if (g.id == "insurance" or "보험" in g.name) and info.money - g.price >= EMERGENCY_FUND:
+            if (g.id == "insurance" or "보험" in g.name) and info.money - g.price >= style["fund"]:
                 return n
         return None
 
     def ask_invest(self, player, companies, others=()):
         """1위면 안정형, 꼴찌면 도박형, 그 사이는 성장형 회사에 투자한다.
-        금액 = (보유 자금 - 비상금)의 50%, 10만원 단위로 내림. 반환: {"company_id", "amount"} / None"""
+        금액 = (보유 자금 - 비상금)의 50%, 10만원 단위로 내림. 반환: {"company_id", "amount"} / None
+        성격이 있으면 성격대로: 모험가 한방코인(도박형)에 50%, 안정형 튼튼전자(안정형)에 20%, 행복파 순위대로 40%"""
         info = read_player(player)
-        amount = (info.money - EMERGENCY_FUND) * INVEST_RATIO // 100 // 10 * 10
+        style = style_of(player)
+        amount = (info.money - style["fund"]) * style["invest_ratio"] // 100 // 10 * 10
         infos = [read_company(c) for c in companies]
         if amount <= 0 or not infos:
             return None
         rank, count = rank_of(info, others)
-        wanted = "stable" if rank == 1 else "gamble" if rank == count else "growth"
+        wanted = style["invest_type"] or ("stable" if rank == 1 else "gamble" if rank == count else "growth")
         same_type = [c for c in infos if c.type == wanted]
         choice = max(same_type or infos, key=lambda c: c.expected_x100)
         return {"company_id": choice.id, "amount": amount}
 
     # ── 이벤트 ──────────────────────────────────────────────────
     def ask_choice(self, player, title: str, question: str, options):
-        """선택지에 돈·행복 숫자가 있으면 점수가 큰 것, 없으면 첫 번째"""
+        """선택지에 돈·행복 숫자가 있으면 점수가 큰 것, 없으면 첫 번째 (행복파는 행복 1을 15점으로 본다)"""
+        weight = style_of(player)["happy_weight"]
+
         def score(option):
-            return int(pick(option, ("money",), 0) or 0) + int(pick(option, ("happiness",), 0) or 0) * HAPPINESS_WEIGHT
+            return int(pick(option, ("money",), 0) or 0) + int(pick(option, ("happiness",), 0) or 0) * weight
         if not options:
             return 0
         scores = [score(o) if not isinstance(o, str) else 0 for o in options]
@@ -253,5 +291,22 @@ class NPC:
         """불운→행운 변경권: 피해가 '적당히' 이상일 때만 쓴다. 그 밖의 카드는 쓴다."""
         c = read_card(card)
         if c.id == "bad_to_good" or "불운" in c.name:
-            return event is not None and read_event(event).size in ("적당히", "많이")
+            return event is not None and read_event(event).size in style_of(player)["card_sizes"]
         return True
+
+    def ask_gift(self, player, title: str, question: str, options) -> int:
+        """축의금·돌잔치 봉투 (options: 조금만 / 적당히 / 넉넉히). 모험가 조금만, 안정형 적당히, 행복파 넉넉히.
+        성격이 없으면 기대 점수로 고른다."""
+        if not options:
+            return 0
+        chosen = style_of(player)["gift"]
+        if chosen is None:
+            return self.ask_choice(player, title, question, options)
+        return min(chosen, len(options) - 1)
+
+    def ask_target(self, player, title: str, question: str, players) -> int:
+        """남을 겨냥하는 황금열쇠(단톡방 박제): 총점이 가장 높은 사람을 고른다. players의 번호를 돌려준다."""
+        if not players:
+            return 0
+        scores = [read_player(p).score for p in players]
+        return scores.index(max(scores))

@@ -1025,6 +1025,135 @@
       "effects": { "money": "-조금" },
       "stat": "체력",
       "text": "병원과 약국을 자주 드나들게 됐다."
+    },
+    {
+      "id": "K-C1",
+      "stage": "유아기",
+      "kind": "luck",
+      "name": "마트 장난감 코너",
+      "effects": { "happiness": "+많이", "체력": "-조금" },
+      "choices": [
+        { "label": "바닥에 드러눕는다", "effects": { "happiness": "+많이", "체력": "-조금" } },
+        { "label": "눈물을 삼킨다", "effects": { "happiness": "-조금", "센스": "+적당히" } }
+      ],
+      "text": "엄마는 이미 계산대 쪽으로 걸어가고 있다."
+    },
+    {
+      "id": "K-C2",
+      "stage": "유아기",
+      "kind": "badluck",
+      "name": "세뱃돈은 엄마가 맡아 줄게",
+      "effects": { "money": "-적당히", "happiness": "+조금" },
+      "choices": [
+        { "label": "순순히 맡긴다", "effects": { "money": "-적당히", "happiness": "+조금" } },
+        { "label": "끝까지 버틴다", "effects": { "money": "-조금", "happiness": "-적당히" } }
+      ],
+      "stat": "센스",
+      "text": "설날에 받은 세뱃돈을 엄마가 맡아 준다고 한다. 돌려받았다는 사람은 아직 못 봤다."
+    },
+    {
+      "id": "Y-C1",
+      "stage": "청년기",
+      "kind": "luck",
+      "name": "새벽 2시의 배달앱",
+      "effects": { "money": "-조금", "happiness": "+적당히", "체력": "-조금" },
+      "choices": [
+        { "label": "치킨을 시킨다", "effects": { "money": "-조금", "happiness": "+적당히", "체력": "-조금" } },
+        { "label": "참고 공부한다", "effects": { "happiness": "-조금", "지력": "+적당히" } }
+      ],
+      "text": "기말고사 전날 밤, 치킨 할인 알림이 울린다."
+    },
+    {
+      "id": "Y-C2",
+      "stage": "청년기",
+      "kind": "badluck",
+      "name": "조별과제 잠수 조원",
+      "effects": { "happiness": "-적당히", "지력": "+적당히", "체력": "-조금" },
+      "choices": [
+        { "label": "밤새 혼자 다 한다", "effects": { "happiness": "-적당히", "지력": "+적당히", "체력": "-조금" } },
+        { "label": "나도 같이 잠수 탄다", "effects": { "happiness": "-조금", "지력": "-적당히" } }
+      ],
+      "stat": "체력",
+      "text": "조원 넷 중 둘이 단톡방에서 사라졌다. 발표는 내일이다."
+    },
+    {
+      "id": "X-A-C1",
+      "stage": "성년기",
+      "job": "common",
+      "kind": "luck",
+      "name": "부장님의 주말 등산",
+      "effects": { "money": "+적당히", "happiness": "-조금", "체력": "+조금" },
+      "choices": [
+        { "label": "따라간다 (눈도장)", "effects": { "money": "+적당히", "happiness": "-조금", "체력": "+조금" } },
+        { "label": "선약이 있다고 한다", "effects": { "happiness": "+조금" } }
+      ],
+      "text": "'자율 참석'이라는데 부장님이 나만 쳐다보신다."
+    },
+    {
+      "id": "X-A-C2",
+      "stage": "성년기",
+      "job": "common",
+      "kind": "badluck",
+      "name": "코인 리딩방 초대 문자",
+      "effects": { "money": "-적당히", "센스": "+조금" },
+      "choices": [
+        { "label": "들어가 본다", "effects": { "money": "-적당히", "센스": "+조금" } },
+        { "label": "차단한다", "effects": { "happiness": "-조금" } }
+      ],
+      "stat": "지력",
+      "text": "'원금 보장, 수익률 300%' 문자가 왔다. 손가락이 떨린다."
+    },
+    {
+      "id": "X-M-C1",
+      "stage": "중년기",
+      "job": "common",
+      "kind": "badluck",
+      "name": "명절 잔소리 폭격",
+      "effects": { "happiness": "-적당히" },
+      "choices": [
+        { "label": "웃으며 넘긴다", "effects": { "happiness": "-적당히" } },
+        { "label": "조카들 용돈으로 화제를 돌린다", "effects": { "money": "-적당히", "happiness": "+조금" } }
+      ],
+      "stat": "센스",
+      "text": "'승진은? 집은? 애는 몇 살?' 친척들의 질문이 쏟아진다."
+    },
+    {
+      "id": "X-M-C2",
+      "stage": "중년기",
+      "job": "common",
+      "kind": "luck",
+      "name": "동창회 자랑 대회",
+      "effects": { "money": "-조금", "happiness": "+적당히" },
+      "choices": [
+        { "label": "2차는 내가 쏜다", "effects": { "money": "-조금", "happiness": "+적당히" } },
+        { "label": "1차만 먹고 조용히 나온다", "effects": { "happiness": "+조금" } }
+      ],
+      "text": "20년 만의 동창회, 다들 차 키를 테이블에 올려 두었다."
+    },
+    {
+      "id": "O-C1",
+      "stage": "노년기",
+      "kind": "badluck",
+      "name": "키오스크 앞의 긴 줄",
+      "effects": { "happiness": "-적당히", "센스": "+조금" },
+      "choices": [
+        { "label": "끝까지 혼자 해 본다", "effects": { "happiness": "-적당히", "센스": "+조금" } },
+        { "label": "직원을 부른다 (얼떨결에 라지 세트)", "effects": { "money": "-조금", "happiness": "-조금" } }
+      ],
+      "stat": "센스",
+      "text": "햄버거 가게 키오스크 앞, 뒤에 줄이 점점 길어진다."
+    },
+    {
+      "id": "O-C2",
+      "stage": "노년기",
+      "kind": "luck",
+      "name": "손주의 애교 공격",
+      "effects": { "money": "-적당히", "happiness": "+많이" },
+      "choices": [
+        { "label": "두둑하게 준다", "effects": { "money": "-적당히", "happiness": "+많이" } },
+        { "label": "덕담만 해 준다", "effects": { "happiness": "+조금" } }
+      ],
+      "text": "명절에 손주가 '세상에서 제일 좋아!'를 외친다. 지갑이 저절로 열린다."
     }
   ]
 }

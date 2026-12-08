@@ -4,7 +4,8 @@ import unittest
 from tests import helpers  # noqa: F401  (경로 준비)
 from user_input.validators import (validate_name, validate_setup, parse_amount, validate_amount, validate_invest,
                                    validate_switch, validate_exam_answer,
-                                   MSG_NAME_EMPTY, MSG_NAME_DUP, MSG_NAME_LONG, MSG_NPC_LIMIT, MSG_NOT_NUMBER,
+                                   MSG_NAME_EMPTY, MSG_NAME_DUP, MSG_NAME_LONG, MSG_NPC_LIMIT, MSG_NEED_HUMAN,
+                                   MSG_NOT_NUMBER,
                                    MSG_NEGATIVE, MSG_OVER_MONEY, MSG_NO_COMPANY, MSG_SWITCH_NO_MONEY, MSG_SWITCH_SAME)
 
 
@@ -18,8 +19,12 @@ class TestSetup(unittest.TestCase):
     def test_setup_rows(self):
         ok = [{"name": "정민", "is_npc": False}, {"name": "로봇", "is_npc": True}]
         self.assertEqual(validate_setup(ok), "")
-        two_npc = [{"name": "가", "is_npc": True}, {"name": "나", "is_npc": True}]
-        self.assertEqual(validate_setup(two_npc), MSG_NPC_LIMIT)
+        three_npc = [{"name": "정민", "is_npc": False}] + [{"name": n, "is_npc": True} for n in ("알파", "베타", "감마")]
+        self.assertEqual(validate_setup(three_npc), "")                     # NPC는 3명까지
+        four_npc = [{"name": n, "is_npc": True} for n in "가나다라"]
+        self.assertEqual(validate_setup(four_npc), MSG_NPC_LIMIT)
+        only_npc = [{"name": "가", "is_npc": True}, {"name": "나", "is_npc": True}]
+        self.assertEqual(validate_setup(only_npc), MSG_NEED_HUMAN)          # 사람은 1명 이상
         dup = [{"name": "가", "is_npc": False}, {"name": "가", "is_npc": False}]
         self.assertIn(MSG_NAME_DUP, validate_setup(dup))
 

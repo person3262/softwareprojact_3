@@ -15,7 +15,7 @@ import random
 
 from PyQt5.QtCore import Qt, QTimer, QPointF, QVariantAnimation, QEasingCurve, QPoint
 from PyQt5.QtGui import QColor, QPainter, QBrush
-from PyQt5.QtWidgets import (QDialog, QFrame, QVBoxLayout, QWidget, QLabel, QGraphicsDropShadowEffect)
+from PyQt5.QtWidgets import (QDialog, QFrame, QVBoxLayout, QWidget, QLabel, QPushButton, QGraphicsDropShadowEffect)
 
 from common.constants import STAT_NAMES
 from view import style
@@ -110,6 +110,11 @@ class Confetti(QWidget):
 class BaseDialog(QDialog):
     """흰 카드 모양 대화창. 내용은 self.body(QVBoxLayout)에 넣는다."""
 
+    # Enter·Space로 버튼을 누를 수 있는 창인가. '확인' 하나뿐인 이벤트 카드와 게임 설정 창만 True.
+    # 고르는 창(상점·직업·시험·투자·선택·확인·결과…)은 마우스로만 고른다. 턴을 넘길 때 Space·Enter를
+    # 누르다 보면, 고르는 창이 뜬 순간 같은 키가 들어가 첫 번째 보기가 골라져 버리기 때문이다.
+    KEYBOARD_BUTTONS = False
+
     def __init__(self, parent=None, width: int = 520, title: str = "인생마불"):
         super().__init__(parent)
         self.setWindowTitle(title)
@@ -177,16 +182,46 @@ class BaseDialog(QDialog):
         if ms:
             QTimer.singleShot(ms, self.accept)
 
+    def _ensure_shown(self) -> None:
+        """(이중 방어) 등장 연출이 멈춰 있어도 창이 투명한 채로 남지 않게 한다.
+        다른 애니메이션이 끝나는 신호 안에서 창을 열면 Qt 애니메이션이 모두 멈춘다. 타이머는 계속 돌아서 여기는 불린다."""
+        if self.isVisible() and self.windowOpacity() < 1.0:
+            self._entrance.stop()
+            self.setWindowOpacity(1.0)
+            if self._target is not None:
+                self.move(self._target)
+
+    def _guard_keyboard(self) -> None:
+        """KEYBOARD_BUTTONS가 아니면 버튼이 키보드 초점·기본 버튼이 되지 않게 한다 (Esc 닫기, 시험 1~4 키는 그대로)"""
+        if self.KEYBOARD_BUTTONS:
+            return
+        for b in self.findChildren(QPushButton):
+            b.setAutoDefault(False)
+            b.setDefault(False)
+            b.setFocusPolicy(Qt.NoFocus)
+
+    def _fit_height(self) -> None:
+        """줄바꿈되는 긴 글(선택 이벤트의 질문 등)이 잘리지 않게, 지금 폭에서 필요한 높이까지 늘린다.
+        창 크기를 정할 때 Qt가 글이 몇 줄로 꺾이는지를 다 세지 않아서 두 줄짜리 질문이 반쯤 가려졌다."""
+        layout = self.layout()
+        if layout is not None and layout.hasHeightForWidth():
+            need = layout.totalHeightForWidth(self.width())
+            if need > self.height():
+                self.resize(self.width(), need)
+
     def exec_(self) -> int:
+        self._guard_keyboard()
         host = self.parentWidget().window() if self.parentWidget() is not None else None
+        self.adjustSize()
+        self._fit_height()
         if host is not None and host.isVisible():
             self._shade = _Shade(host)
-            self.adjustSize()
             geo = host.geometry()
             self._target = QPoint(geo.center().x() - self.width() // 2, geo.center().y() - self.height() // 2)
             self.move(self._target)
         self.setWindowOpacity(0.0)
         self._entrance.start()
+        QTimer.singleShot(self._entrance.duration() + 150, self._ensure_shown)
         try:
             return super().exec_()
         finally:

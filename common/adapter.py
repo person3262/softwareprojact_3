@@ -51,6 +51,7 @@ PLAYER_FIELDS = {
     "finished":    ("finished",),
     "income_money": ("income_money",),             # 칸당 수입 (없으면 job 객체에서 찾음)
     "income_happiness": ("income_happiness",),
+    "npc_style":   ("npc_style",),                 # NPC 성격 (모험가·안정형·행복파)
 }
 
 TILE_FIELDS = {
@@ -107,6 +108,7 @@ class PlayerInfo:
     finished: bool = False
     income_money: int = 0
     income_happiness: int = 0
+    npc_style: str = ""
 
     @property
     def score(self) -> int:
@@ -364,6 +366,7 @@ def read_player(p) -> PlayerInfo:
         finished=bool(pick(p, f["finished"], False)),
         income_money=to_int(income_money, 0),
         income_happiness=to_int(income_happiness, 0),
+        npc_style=str(pick(p, f["npc_style"], "") or ""),
     )
 
 

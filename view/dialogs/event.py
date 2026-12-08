@@ -18,7 +18,7 @@ from view.painter_kit import draw_tile_icon
 from view.widgets import title, quiet, button, chip, hbox
 from view.dialogs.base import BaseDialog, big_label, effect_lines, effect_html
 
-ICON_KIND = {"luck": "luck", "badluck": "badluck", "golden_key": "golden_key", "rest": "rest",
+ICON_KIND = {"luck": "luck", "badluck": "badluck", "golden_key": "golden_key", "rest": "rest", "shop": "shop", "gift": "coins",
              "business": "coins", "invest": "coins", "gig": "paper", "artwork": "palette",
              "exam": "cap", "news": "start", "info": "start"}
 
@@ -78,6 +78,8 @@ class _Banner(QWidget):
 
 class EventDialog(BaseDialog):
     """이벤트 카드: 머리말(단계·직업), 이름, 설명, 변화량, 피해 감소 설명"""
+
+    KEYBOARD_BUTTONS = True        # 확인 하나뿐: Enter·Space로 닫는다
 
     def __init__(self, event, player_name: str = "", auto_close_ms: int = None, parent=None):
         super().__init__(parent, 480, "이벤트")
@@ -159,14 +161,14 @@ class ChoiceDialog(BaseDialog):
     """선택 이벤트: 선택지 버튼 중 하나를 고른다.
     options는 문자열 목록이거나 이벤트 모양 dict 목록({"name", "money", "happiness", "stats"})"""
 
-    def __init__(self, title_text: str, question: str, options, parent=None):
+    def __init__(self, title_text: str, question: str, options, parent=None, primary: int = 0):
         super().__init__(parent, 460, title_text)
         self.selected_index = None
         self.body.addWidget(title(title_text, 16, style.TEXT_QUIET))
         self.body.addWidget(big_label(question, 24))
         for i, raw in enumerate(options):
             opt = read_event({"name": raw} if isinstance(raw, str) else raw)   # 문자열 선택지도 된다
-            b = button(opt.name, role="primary" if i == 0 else "", min_height=42)
+            b = button(opt.name, role="primary" if i == primary else "", min_height=42)   # 노란 버튼 = 추천·기본값
             b.clicked.connect(lambda _, idx=i: self._choose(idx))
             self.body.addWidget(b)
             if opt.money or opt.happiness or opt.stats:

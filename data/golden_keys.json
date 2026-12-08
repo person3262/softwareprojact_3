@@ -1,5 +1,5 @@
 {
-  "_설명": "황금열쇠 카드 6종 10장. keep=true면 보관 카드(최대 3장)",
+  "_설명": "황금열쇠 카드 8종 12장. keep=true면 보관 카드(최대 3장). target이 있으면 남을 겨냥하는 카드(leader: 1등에게 자동, choose: 뽑은 사람이 고름)",
   "_출처": "게임 규칙 문서 › 이벤트 › 황금열쇠",
   "golden_keys": [
     {
@@ -44,6 +44,28 @@
       "keep": false,
       "count": 1,
       "description": "아무 일도 일어나지 않았다."
+    },
+    {
+      "id": "anon_report",
+      "name": "익명 제보",
+      "keep": false,
+      "count": 1,
+      "target": "leader",
+      "target_money": "-적당히",
+      "happiness": "+조금",
+      "description": "1등이 세무조사를 받는다. 1등 돈 -적당히, 나는 왠지 통쾌하다 (행복 +조금)",
+      "story": "누군가 {target}님을 세무서에 익명 제보했다. 장부를 전부 들고 오라고 한다."
+    },
+    {
+      "id": "chat_expose",
+      "name": "단톡방 박제",
+      "keep": false,
+      "count": 1,
+      "target": "choose",
+      "target_happiness": "-적당히",
+      "question": "누구의 흑역사를 올릴까?",
+      "description": "고른 사람의 흑역사를 단톡방에 올린다. 그 사람 행복 -적당히",
+      "story": "{target}님의 흑역사가 단톡방에 박제됐다. 읽음 표시가 순식간에 사라졌다."
     }
   ]
 }
